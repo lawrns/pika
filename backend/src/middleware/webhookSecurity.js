@@ -245,18 +245,36 @@ export const verifyWebhook = (secretProvider, options = {}) => {
 };
 
 /**
- * Middleware to capture raw body for signature verification
- * Must be used before express.json()
+ * Middleware to capture raw body for signature verification.
+ *
+ * Must be applied before express.json() in production.  When the body stream
+ * has already been consumed (e.g. in tests where express.json() ran first) the
+ * stream is already in ended state and the 'data'/'end' events will never fire.
+ * We handle this by:
+ *   1. If req.rawBody is already set (caller pre-populated it), call next() immediately.
+ *   2. If the stream is already ended/destroyed, fall back to JSON.stringify(req.body).
+ *   3. Otherwise read the stream normally.
  */
 export const captureRawBody = (req, res, next) => {
+  // Fast path: rawBody already provided (e.g. pre-set in tests or by earlier middleware)
+  if (req.rawBody !== undefined) {
+    return next();
+  }
+
+  // If the readable stream has already been consumed, reconstruct from parsed body
+  if (req.readableEnded || req.complete) {
+    req.rawBody = req.body !== undefined ? JSON.stringify(req.body) : '';
+    return next();
+  }
+
   let data = '';
-
-  req.on('data', (chunk) => {
-    data += chunk;
-  });
-
+  req.on('data', (chunk) => { data += chunk; });
   req.on('end', () => {
     req.rawBody = data;
+    next();
+  });
+  req.on('error', () => {
+    req.rawBody = '';
     next();
   });
 };
