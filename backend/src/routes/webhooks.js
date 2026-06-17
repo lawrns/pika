@@ -8,6 +8,54 @@ import redisClient from '../config/redis.js';
 const router = express.Router();
 
 /**
+ * Currencies that have NO minor unit (the "amount" is already the whole unit).
+ * Stripe sends these amounts as whole units rather than cents/centavos.
+ * See https://stripe.com/docs/currencies#zero-decimal
+ */
+const ZERO_DECIMAL_CURRENCIES = new Set([
+  'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
+  'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'
+]);
+
+/**
+ * Convert a Stripe minor-unit amount (e.g. cents/centavos) into the stored
+ * decimal unit used by the transactions/wallets tables (e.g. 12345 -> 123.45).
+ *
+ * Respects zero-decimal currencies (JPY, KRW, CLP, ...) where the Stripe amount
+ * is already a whole unit and must NOT be divided by 100.
+ *
+ * @param {number} amountMinor - amount in the currency's minor unit (integer)
+ * @param {string} currency - ISO 4217 currency code (case-insensitive)
+ * @returns {number} amount in the stored decimal unit
+ */
+function minorUnitsToStoredAmount(amountMinor, currency) {
+  const code = String(currency || '').toUpperCase();
+  if (ZERO_DECIMAL_CURRENCIES.has(code)) {
+    return Number(amountMinor);
+  }
+  // Three-decimal currencies (e.g. BHD, KWD, OMR) — Stripe still bills these in
+  // 1/100 increments per its API, so /100 is correct for the platform's 2dp ledger.
+  return Number(amountMinor) / 100;
+}
+
+/**
+ * Round a monetary amount to the ledger's 2 decimal places, avoiding binary
+ * floating point drift (e.g. 0.1 + 0.2). Returns a Number.
+ */
+function roundMoney(amount) {
+  return Math.round((Number(amount) + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Whether we are running in production. Webhook signature verification must
+ * fail-closed (reject) in production when the configured secret is empty,
+ * rather than silently skipping verification.
+ */
+function isProduction() {
+  return process.env.NODE_ENV === 'production';
+}
+
+/**
  * Log webhook for debugging and compliance
  */
 async function logWebhook(provider, event, payload, status, error = null) {
@@ -74,9 +122,15 @@ router.post('/spei',
   captureRawBody,
   async (req, res) => {
     try {
-      // Verify webhook signature if configured
+      // Verify webhook signature. FAIL-CLOSED in production when no secret set.
       const secret = process.env.STIPAGO_WEBHOOK_SECRET;
-      if (secret) {
+      if (!secret) {
+        if (isProduction()) {
+          console.error('STIPAGO_WEBHOOK_SECRET not configured — rejecting SPEI webhook in production');
+          return res.status(500).json({ error: 'Webhook secret not configured' });
+        }
+        console.warn('STIPAGO_WEBHOOK_SECRET not set — skipping SPEI signature verification (non-production only)');
+      } else {
         const signature = req.headers['x-signature'];
         if (!signature || !verifyStripeSignature(req.rawBody, signature, secret)) {
           console.warn('Invalid SPEI webhook signature');
@@ -266,9 +320,15 @@ router.post('/codi',
   captureRawBody,
   async (req, res) => {
     try {
-      // Verify signature
+      // Verify signature. FAIL-CLOSED in production when no secret set.
       const secret = process.env.STIPAGO_WEBHOOK_SECRET;
-      if (secret) {
+      if (!secret) {
+        if (isProduction()) {
+          console.error('STIPAGO_WEBHOOK_SECRET not configured — rejecting CoDi webhook in production');
+          return res.status(500).json({ error: 'Webhook secret not configured' });
+        }
+        console.warn('STIPAGO_WEBHOOK_SECRET not set — skipping CoDi signature verification (non-production only)');
+      } else {
         const signature = req.headers['x-signature'];
         if (!signature || !verifyStripeSignature(req.rawBody, signature, secret)) {
           return res.status(401).json({ error: 'Invalid signature' });
@@ -428,7 +488,18 @@ router.post('/stripe',
       const signature = req.headers['stripe-signature'];
       const secret = process.env.STRIPE_WEBHOOK_SECRET;
 
-      if (!signature || !secret) {
+      // FAIL-CLOSED: never process a Stripe webhook without verifying it.
+      // In production, a missing secret is a configuration error (500) — we must
+      // not silently accept unsigned events.
+      if (!secret) {
+        if (isProduction()) {
+          console.error('STRIPE_WEBHOOK_SECRET not configured — rejecting Stripe webhook in production');
+          return res.status(500).json({ error: 'Webhook secret not configured' });
+        }
+        return res.status(401).json({ error: 'Missing signature or secret' });
+      }
+
+      if (!signature) {
         return res.status(401).json({ error: 'Missing signature or secret' });
       }
 
@@ -580,9 +651,19 @@ async function processStripePaymentFailure(paymentIntent) {
 /**
  * processStripeRefund - Handle Stripe charge.refunded webhook event
  *
- * Updates the matching transaction to REFUNDED status, logs the refund
- * metadata (refund ID, amount, reason), and reverses the wallet balance
- * if the transaction was previously COMPLETED.
+ * Reverses the EXACT refunded amount from the merchant wallet, converting
+ * Stripe's minor-unit amounts (cents/centavos) into the platform's stored
+ * decimal unit and respecting zero-decimal currencies (JPY, KRW, ...).
+ *
+ * Correctness guarantees:
+ *  - Currency is validated against the stored transaction currency. A mismatch
+ *    aborts the reversal (we never assume MXN cents == USD cents).
+ *  - Each individual Stripe refund object is applied at most once. The Stripe
+ *    refund id is recorded in `refund_applications` (unique), so replayed
+ *    `charge.refunded` webhooks (Stripe retries / at-least-once delivery) do
+ *    NOT double-credit the reversal.
+ *  - Partial refunds set status PARTIALLY_REFUNDED; a fully-refunded charge
+ *    sets REFUNDED.
  *
  * @param {Object} charge - Stripe Charge object from the webhook event
  */
@@ -594,7 +675,7 @@ async function processStripeRefund(charge) {
 
     // Find transaction by Stripe charge ID stored in metadata
     const txResult = await client.query(
-      `SELECT t.*, w.id as wallet_id, w.user_id
+      `SELECT t.*, w.id as wallet_id, w.user_id, w.currency AS wallet_currency
        FROM transactions t
        JOIN wallets w ON w.id = t.wallet_id
        WHERE t.metadata->>'stripe_charge_id' = $1
@@ -611,41 +692,129 @@ async function processStripeRefund(charge) {
 
     const transaction = txResult.rows[0];
 
-    // Idempotency: skip if already refunded
-    if (transaction.status === 'REFUNDED') {
-      console.log('Stripe refund already processed for transaction:', transaction.id);
-      await client.query('COMMIT');
-      return;
-    }
+    // The currency the platform booked this transaction in.
+    const txCurrency = String(transaction.currency || transaction.wallet_currency || 'MXN').toUpperCase();
+    const chargeCurrency = String(charge.currency || '').toUpperCase();
 
-    // Extract the most-recent refund from the charge object
-    const latestRefund = charge.refunds?.data?.[0] || {};
-    const refundedAmountCents = charge.amount_refunded || 0;
-    const isFullRefund = charge.refunded === true;
-
-    // Reverse wallet balance only if payment was previously completed
-    if (transaction.status === 'COMPLETED') {
-      await client.query(
-        `UPDATE wallets
-         SET balance = balance - $1,
-             updated_at = NOW()
-         WHERE id = $2`,
-        [transaction.amount, transaction.wallet_id]
+    // Validate currency: Stripe minor units are currency-specific. If the
+    // charge currency does not match what we stored, we cannot safely reverse
+    // the amount — abort rather than risk an over/under refund.
+    if (chargeCurrency && chargeCurrency !== txCurrency) {
+      console.error(
+        `Stripe refund currency mismatch for charge ${charge.id}: ` +
+        `charge=${chargeCurrency} transaction=${txCurrency} — aborting reversal`
+      );
+      await client.query('ROLLBACK');
+      throw new Error(
+        `Refund currency mismatch (charge ${chargeCurrency} != transaction ${txCurrency})`
       );
     }
 
-    // Update transaction status to REFUNDED
+    // Stripe sends the full list of refunds on the charge. Process each
+    // individual refund exactly once (keyed by Stripe refund id) so replays
+    // and incremental partial refunds are both handled idempotently.
+    const refunds = Array.isArray(charge.refunds?.data) ? charge.refunds.data : [];
+
+    // Fallback: some test/legacy payloads only carry charge.amount_refunded and
+    // no refunds[].data. Synthesize a single refund record keyed by charge id.
+    const refundRecords = refunds.length > 0
+      ? refunds
+      : [{
+          id: `${charge.id}_refund`,
+          amount: charge.amount_refunded || 0,
+          currency: charge.currency,
+          reason: 'requested_by_customer'
+        }];
+
+    let totalReversedStored = 0;
+    let appliedCount = 0;
+
+    for (const refund of refundRecords) {
+      const refundId = refund.id;
+      const refundCurrency = String(refund.currency || charge.currency || '').toUpperCase();
+
+      // Per-refund currency guard (a charge can in theory carry mixed data).
+      if (refundCurrency && refundCurrency !== txCurrency) {
+        console.error(
+          `Stripe refund ${refundId} currency ${refundCurrency} != transaction ${txCurrency} — skipping`
+        );
+        continue;
+      }
+
+      const refundAmountMinor = Number(refund.amount) || 0;
+      if (refundAmountMinor <= 0) {
+        continue;
+      }
+
+      // Idempotency / replay guard: claim this refund id. The unique constraint
+      // on refund_applications.stripe_refund_id means a replayed webhook hits
+      // ON CONFLICT DO NOTHING and inserts 0 rows, so we skip re-crediting.
+      const claim = await client.query(
+        `INSERT INTO refund_applications
+           (stripe_refund_id, refund_parent_tx_id, refund_amount_minor, currency, created_at)
+         VALUES ($1, $2, $3, $4, NOW())
+         ON CONFLICT (stripe_refund_id) DO NOTHING
+         RETURNING id`,
+        [refundId, transaction.id, refundAmountMinor, txCurrency]
+      );
+
+      if (claim.rows.length === 0) {
+        console.log('Stripe refund already applied (replay), skipping refund id:', refundId);
+        continue;
+      }
+
+      const refundAmountStored = roundMoney(minorUnitsToStoredAmount(refundAmountMinor, txCurrency));
+      totalReversedStored = roundMoney(totalReversedStored + refundAmountStored);
+      appliedCount += 1;
+
+      // Reverse the EXACT refunded amount from the wallet, only if the original
+      // payment was actually credited (COMPLETED / PARTIALLY_REFUNDED).
+      if (transaction.status === 'COMPLETED' || transaction.status === 'PARTIALLY_REFUNDED') {
+        await client.query(
+          `UPDATE wallets
+           SET balance = balance - $1,
+               updated_at = NOW()
+           WHERE id = $2`,
+          [refundAmountStored, transaction.wallet_id]
+        );
+      }
+    }
+
+    if (appliedCount === 0) {
+      // Nothing new to apply (pure replay or zero-amount) — commit the no-op so
+      // the unique-constraint claims (if any) and read locks are released.
+      await client.query('COMMIT');
+      console.log('Stripe refund: no new refunds to apply for charge:', charge.id);
+      return;
+    }
+
+    // Determine resulting status. A charge marked refunded=true OR whose
+    // cumulative refunded amount covers the full charge is fully refunded.
+    const chargeTotalMinor = Number(charge.amount) || 0;
+    const chargeRefundedMinor = Number(charge.amount_refunded) || 0;
+    const isFullRefund =
+      charge.refunded === true ||
+      (chargeTotalMinor > 0 && chargeRefundedMinor >= chargeTotalMinor);
+    const newStatus = isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+
+    const totalRefundedStored = roundMoney(
+      minorUnitsToStoredAmount(Number(charge.amount_refunded) || 0, txCurrency)
+    );
+
     await client.query(
       `UPDATE transactions
-       SET status = 'REFUNDED',
-           metadata = COALESCE(metadata, '{}'::jsonb) || $1::jsonb,
+       SET status = $1,
+           metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
            updated_at = NOW()
-       WHERE id = $2`,
+       WHERE id = $3`,
       [
+        newStatus,
         JSON.stringify({
-          refund_id: latestRefund.id,
-          refunded_amount_cents: refundedAmountCents,
-          refund_reason: latestRefund.reason || charge.refunds?.data?.[0]?.reason || 'requested_by_customer',
+          refund_currency: txCurrency,
+          refunded_amount_minor: Number(charge.amount_refunded) || 0,
+          refunded_amount: totalRefundedStored,
+          last_reversed_amount: totalReversedStored,
+          refund_reason: refundRecords[0]?.reason || 'requested_by_customer',
           is_full_refund: isFullRefund,
           stripe_charge_id: charge.id,
           refunded_at: new Date().toISOString()
@@ -658,7 +827,12 @@ async function processStripeRefund(charge) {
     await redisClient.del(`wallet:${transaction.user_id}`);
 
     await client.query('COMMIT');
-    console.log('Stripe refund processed for transaction:', transaction.id, 'charge:', charge.id);
+    console.log(
+      'Stripe refund processed for transaction:', transaction.id,
+      'charge:', charge.id,
+      'status:', newStatus,
+      'reversed(this event):', totalReversedStored, txCurrency
+    );
 
   } catch (error) {
     await client.query('ROLLBACK');
@@ -786,9 +960,17 @@ router.post('/mercadopago',
   captureRawBody,
   async (req, res) => {
     try {
-      // Verify signature
+      // Verify signature.
+      // FAIL-CLOSED in production: if no secret is configured we must NOT process
+      // unauthenticated webhooks (silently skipping verification is a forgery vector).
       const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
-      if (secret) {
+      if (!secret) {
+        if (isProduction()) {
+          console.error('MERCADOPAGO_WEBHOOK_SECRET not configured — rejecting webhook in production');
+          return res.status(500).json({ error: 'Webhook secret not configured' });
+        }
+        console.warn('MERCADOPAGO_WEBHOOK_SECRET not set — skipping signature verification (non-production only)');
+      } else {
         const signature = req.headers['x-signature'];
         if (!signature || !verifyMercadoPagoSignature(req.rawBody, signature, secret)) {
           return res.status(401).json({ error: 'Invalid signature' });
@@ -817,6 +999,14 @@ router.post('/mercadopago',
 
         case 'subscription_preapproval':
           await processMercadoPagoSubscription(data.id);
+          break;
+
+        case 'refund':
+        case 'payment.refunded':
+        case 'chargeback':
+          // MP can notify refunds either via a dedicated `refund` topic or via a
+          // `payment` notification whose status is refunded/partially_refunded.
+          await processMercadoPagoRefund(data.id, req.body);
           break;
 
         default:
@@ -916,6 +1106,172 @@ async function processMercadoPagoPayment(paymentId) {
   } catch (error) {
     console.error('Error fetching Mercado Pago payment:', error);
     throw error;
+  }
+}
+
+/**
+ * processMercadoPagoRefund - Handle Mercado Pago refund / chargeback events
+ *
+ * MP refunds arrive either via a dedicated `refund` topic or via a `payment`
+ * notification whose status is refunded/partially_refunded. We fetch the
+ * authoritative payment from the MP API, then reverse the EXACT refunded
+ * amount from the wallet.
+ *
+ * Unlike Stripe, MP amounts are already in the major unit (e.g. 123.45 MXN),
+ * so no minor-unit conversion is applied — but currency is still validated.
+ *
+ * Replay safety: each MP refund id is recorded in `refund_applications`
+ * (provider 'mercadopago'); a replayed webhook hits the unique constraint and
+ * does NOT double-credit.
+ *
+ * @param {string|number} paymentId - MP payment id the refund belongs to
+ * @param {Object} [body] - raw webhook body (used as a fallback data source)
+ */
+async function processMercadoPagoRefund(paymentId, body = {}) {
+  const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
+
+  // Resolve the payment + its refunds. Prefer the live API; fall back to the
+  // webhook body so the handler degrades gracefully in restricted environments.
+  let paymentData = null;
+  if (accessToken) {
+    try {
+      const mercadopago = await import('mercadopago');
+      const payment = await mercadopago.payment.get({ id: paymentId, access_token: accessToken });
+      paymentData = payment.body || payment;
+    } catch (error) {
+      console.error('Error fetching Mercado Pago payment for refund:', paymentId, error.message);
+      throw error;
+    }
+  } else {
+    console.warn('MERCADOPAGO_ACCESS_TOKEN not set — using webhook body for refund:', paymentId);
+    paymentData = body?.data || {};
+  }
+
+  // MP exposes refunds as payment.refunds[]; fall back to a synthetic single
+  // refund derived from transaction_amount_refunded.
+  const refunds = Array.isArray(paymentData?.refunds) && paymentData.refunds.length > 0
+    ? paymentData.refunds
+    : [{
+        id: `${paymentId}_refund`,
+        amount: Number(paymentData?.transaction_amount_refunded) || 0,
+        currency_id: paymentData?.currency_id
+      }];
+
+  const totalRefunded = Number(paymentData?.transaction_amount_refunded) || 0;
+  const grossAmount = Number(paymentData?.transaction_amount) || 0;
+  const isFullRefund =
+    paymentData?.status === 'refunded' ||
+    (totalRefunded > 0 && grossAmount > 0 && totalRefunded >= grossAmount);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const txResult = await client.query(
+      `SELECT t.*, w.id as wallet_id, w.user_id, w.currency AS wallet_currency
+       FROM transactions t
+       JOIN wallets w ON w.id = t.wallet_id
+       WHERE t.provider_tx_id = $1
+       FOR UPDATE`,
+      [String(paymentId)]
+    );
+
+    if (txResult.rows.length === 0) {
+      console.warn('Mercado Pago refund: no matching transaction for payment:', paymentId);
+      await client.query('COMMIT');
+      return;
+    }
+
+    const transaction = txResult.rows[0];
+    const txCurrency = String(transaction.currency || transaction.wallet_currency || 'MXN').toUpperCase();
+
+    let totalReversed = 0;
+    let appliedCount = 0;
+
+    for (const refund of refunds) {
+      const refundId = String(refund.id);
+      const refundCurrency = String(refund.currency_id || paymentData?.currency_id || txCurrency).toUpperCase();
+
+      if (refundCurrency && refundCurrency !== txCurrency) {
+        console.error(
+          `Mercado Pago refund ${refundId} currency ${refundCurrency} != transaction ${txCurrency} — skipping`
+        );
+        continue;
+      }
+
+      const refundAmount = roundMoney(Number(refund.amount) || 0);
+      if (refundAmount <= 0) continue;
+
+      // Replay guard — claim the refund id (provider-scoped unique key).
+      const claim = await client.query(
+        `INSERT INTO refund_applications
+           (stripe_refund_id, refund_parent_tx_id, refund_amount_minor, currency, provider, created_at)
+         VALUES ($1, $2, $3, $4, 'mercadopago', NOW())
+         ON CONFLICT (stripe_refund_id) DO NOTHING
+         RETURNING id`,
+        [`mp_${refundId}`, transaction.id, Math.round(refundAmount * 100), txCurrency]
+      );
+
+      if (claim.rows.length === 0) {
+        console.log('Mercado Pago refund already applied (replay), skipping:', refundId);
+        continue;
+      }
+
+      totalReversed = roundMoney(totalReversed + refundAmount);
+      appliedCount += 1;
+
+      if (transaction.status === 'COMPLETED' || transaction.status === 'PARTIALLY_REFUNDED') {
+        await client.query(
+          `UPDATE wallets
+           SET balance = balance - $1,
+               updated_at = NOW()
+           WHERE id = $2`,
+          [refundAmount, transaction.wallet_id]
+        );
+      }
+    }
+
+    if (appliedCount === 0) {
+      await client.query('COMMIT');
+      console.log('Mercado Pago refund: no new refunds to apply for payment:', paymentId);
+      return;
+    }
+
+    const newStatus = isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+
+    await client.query(
+      `UPDATE transactions
+       SET status = $1,
+           metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
+           updated_at = NOW()
+       WHERE id = $3`,
+      [
+        newStatus,
+        JSON.stringify({
+          mp_payment_id: paymentId,
+          refund_currency: txCurrency,
+          refunded_amount: roundMoney(totalRefunded),
+          last_reversed_amount: totalReversed,
+          is_full_refund: isFullRefund,
+          refunded_at: new Date().toISOString()
+        }),
+        transaction.id
+      ]
+    );
+
+    await redisClient.del(`wallet:${transaction.user_id}`);
+
+    await client.query('COMMIT');
+    console.log(
+      'Mercado Pago refund processed for transaction:', transaction.id,
+      'payment:', paymentId, 'status:', newStatus, 'reversed:', totalReversed, txCurrency
+    );
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
