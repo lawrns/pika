@@ -39,6 +39,28 @@ function minorUnitsToStoredAmount(amountMinor, currency) {
 }
 
 /**
+ * Convert a stored decimal amount (e.g. 123.45 MXN, or 1000 CLP) into the
+ * currency's minor-unit integer for audit storage (refund_applications.refund_amount_minor,
+ * a BIGINT of "cents"). Inverse of minorUnitsToStoredAmount.
+ *
+ * Respects zero-decimal currencies (JPY, CLP, KRW, ...) where there is NO minor
+ * unit — the amount must NOT be multiplied by 100 (otherwise a CLP 1000 refund
+ * would be audited as 100000, a 100x error).
+ *
+ * @param {number} amount - amount in the stored decimal unit
+ * @param {string} currency - ISO 4217 currency code (case-insensitive)
+ * @returns {number} integer amount in the currency's minor unit
+ */
+function storedAmountToMinorUnits(amount, currency) {
+  const code = String(currency || '').toUpperCase();
+  if (ZERO_DECIMAL_CURRENCIES.has(code)) {
+    return Math.round(Number(amount));
+  }
+  // +EPSILON guards against IEEE-754 drift (e.g. 19.99 * 100 === 1998.9999...).
+  return Math.round((Number(amount) + Number.EPSILON) * 100);
+}
+
+/**
  * Round a monetary amount to the ledger's 2 decimal places, avoiding binary
  * floating point drift (e.g. 0.1 + 0.2). Returns a Number.
  */
@@ -1209,7 +1231,7 @@ async function processMercadoPagoRefund(paymentId, body = {}) {
          VALUES ($1, $2, $3, $4, 'mercadopago', NOW())
          ON CONFLICT (stripe_refund_id) DO NOTHING
          RETURNING id`,
-        [`mp_${refundId}`, transaction.id, Math.round(refundAmount * 100), txCurrency]
+        [`mp_${refundId}`, transaction.id, storedAmountToMinorUnits(refundAmount, txCurrency), txCurrency]
       );
 
       if (claim.rows.length === 0) {
@@ -1511,5 +1533,15 @@ router.get('/health', (req, res) => {
     }
   });
 });
+
+// Pure money-conversion helpers are exported for unit testing. Keeping them
+// here (rather than a separate util) avoids a parallel money-math source of truth.
+export {
+  ZERO_DECIMAL_CURRENCIES,
+  minorUnitsToStoredAmount,
+  storedAmountToMinorUnits,
+  roundMoney,
+  isProduction
+};
 
 export default router;

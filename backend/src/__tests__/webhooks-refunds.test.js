@@ -23,7 +23,8 @@ const db = {
     provider_tx_id: 'ch_test_1',
     metadata: { stripe_charge_id: 'ch_test_1' }
   },
-  refundApplications: new Set() // set of stripe_refund_id (UNIQUE)
+  refundApplications: new Set(), // set of stripe_refund_id (UNIQUE)
+  refundAudit: []                // recorded refund_applications inserts (audit columns)
 };
 
 function makeClient() {
@@ -52,6 +53,13 @@ function makeClient() {
           return { rows: [] }; // conflict — already applied
         }
         db.refundApplications.add(refundId);
+        // Record the audit columns so tests can assert minor-unit correctness.
+        // Params: [stripe_refund_id, parent_tx_id, refund_amount_minor, currency, ...]
+        db.refundAudit.push({
+          refund_id: params[0],
+          refund_amount_minor: params[2],
+          currency: params[3]
+        });
         return { rows: [{ id: `ra-${db.refundApplications.size}` }] };
       }
 
@@ -120,7 +128,7 @@ vi.mock('stripe', () => {
 
 import request from 'supertest';
 import express from 'express';
-import webhooksRouter from '../routes/webhooks.js';
+import webhooksRouter, { storedAmountToMinorUnits } from '../routes/webhooks.js';
 
 function buildApp() {
   const app = express();
@@ -147,6 +155,7 @@ function resetDb(overrides = {}) {
     ...(overrides.transaction || {})
   };
   db.refundApplications = new Set();
+  db.refundAudit = [];
   currentClient = makeClient();
 }
 
@@ -413,5 +422,90 @@ describe('Mercado Pago refund handler', () => {
     expect(res.status).toBe(200);
     expect(db.wallet.balance).toBe(700); // 1000 - 300 (no /100 for MP)
     expect(db.transaction.status).toBe('PARTIALLY_REFUNDED');
+  });
+
+  it('records the audit minor-units correctly for a 2-decimal currency (MXN)', async () => {
+    resetDb({
+      wallet: { currency: 'MXN', balance: 1000 },
+      transaction: { currency: 'MXN', amount: '1000.00', provider_tx_id: 'mp_pay_mxn', metadata: {} }
+    });
+    delete process.env.MERCADOPAGO_ACCESS_TOKEN;
+
+    const app = buildApp();
+    const res = await request(app)
+      .post('/webhooks/mercadopago')
+      .set('Content-Type', 'application/json')
+      .send({
+        type: 'refund',
+        data: {
+          id: 'mp_pay_mxn',
+          status: 'partially_refunded',
+          transaction_amount: 1000,
+          transaction_amount_refunded: 250.5,
+          currency_id: 'MXN',
+          refunds: [{ id: 'rf_mxn', amount: 250.5, currency_id: 'MXN' }]
+        }
+      });
+
+    expect(res.status).toBe(200);
+    // MXN has 2 decimals: 250.50 major == 25050 centavos.
+    expect(db.refundAudit).toHaveLength(1);
+    expect(db.refundAudit[0].refund_amount_minor).toBe(25050);
+    expect(db.refundAudit[0].currency).toBe('MXN');
+  });
+
+  it('records the audit minor-units correctly for a zero-decimal currency (CLP)', async () => {
+    // Zero-decimal currency: the major unit IS the minor unit. A CLP 1000
+    // refund must be audited as 1000 minor units, NOT 100000 (the *100 bug).
+    resetDb({
+      wallet: { currency: 'CLP', balance: 5000 },
+      transaction: { currency: 'CLP', amount: '5000', provider_tx_id: 'mp_pay_clp', metadata: {} }
+    });
+    delete process.env.MERCADOPAGO_ACCESS_TOKEN;
+
+    const app = buildApp();
+    const res = await request(app)
+      .post('/webhooks/mercadopago')
+      .set('Content-Type', 'application/json')
+      .send({
+        type: 'refund',
+        data: {
+          id: 'mp_pay_clp',
+          status: 'partially_refunded',
+          transaction_amount: 5000,
+          transaction_amount_refunded: 1000,
+          currency_id: 'CLP',
+          refunds: [{ id: 'rf_clp', amount: 1000, currency_id: 'CLP' }]
+        }
+      });
+
+    expect(res.status).toBe(200);
+    // Wallet reversal is in major units (unchanged behaviour): 5000 - 1000 = 4000.
+    expect(db.wallet.balance).toBe(4000);
+    // Audit must be the true minor value for CLP: 1000, not 100000.
+    expect(db.refundAudit).toHaveLength(1);
+    expect(db.refundAudit[0].refund_amount_minor).toBe(1000);
+    expect(db.refundAudit[0].currency).toBe('CLP');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// storedAmountToMinorUnits — pure helper (inverse of minorUnitsToStoredAmount).
+// Audit columns are BIGINT minor units; zero-decimal currencies must NOT be *100.
+// ════════════════════════════════════════════════════════════════════════════
+describe('storedAmountToMinorUnits helper', () => {
+  it('multiplies 2-decimal currencies by 100', () => {
+    expect(storedAmountToMinorUnits(123.45, 'MXN')).toBe(12345);
+    expect(storedAmountToMinorUnits(250.5, 'USD')).toBe(25050);
+  });
+
+  it('does NOT scale zero-decimal currencies', () => {
+    expect(storedAmountToMinorUnits(1000, 'CLP')).toBe(1000);
+    expect(storedAmountToMinorUnits(2000, 'JPY')).toBe(2000);
+  });
+
+  it('rounds to avoid binary float drift', () => {
+    // 19.99 * 100 === 1998.9999999999998 in IEEE-754 — must round to 1999.
+    expect(storedAmountToMinorUnits(19.99, 'MXN')).toBe(1999);
   });
 });

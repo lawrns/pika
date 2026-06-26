@@ -1,5 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import crypto from 'crypto';
+
+// Snapshot NODE_ENV once so production-mode tests below cannot leak into the
+// rest of the suite (cross-test env pollution → false 500s elsewhere).
+const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 
 // ── Mock the PostgreSQL pool ──
 // vi.mock factories are hoisted — no outer variable references allowed inside.
@@ -81,6 +85,17 @@ beforeEach(() => {
   delete process.env.STIPAGO_WEBHOOK_SECRET;
   delete process.env.MERCADOPAGO_WEBHOOK_SECRET;
   delete process.env.MERCADOPAGO_ACCESS_TOKEN;
+  // Default every test to non-production. Tests that need production set it
+  // explicitly; afterEach restores the original so nothing leaks.
+  delete process.env.NODE_ENV;
+});
+
+afterEach(() => {
+  if (ORIGINAL_NODE_ENV === undefined) {
+    delete process.env.NODE_ENV;
+  } else {
+    process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+  }
 });
 
 // ════════════════════════════════════════════════
@@ -195,6 +210,69 @@ describe('POST /webhooks/spei', () => {
       .send(JSON.parse(payload));
 
     expect(res.status).toBe(200);
+  });
+});
+
+// ════════════════════════════════════════════════
+// SPEI / CoDi fail-closed parity with Stripe
+//
+// A forged "payment confirmed" webhook with NO signing secret configured must
+// be rejected in production (never credit a wallet). In non-production the
+// handler intentionally skips verification for local development.
+// ════════════════════════════════════════════════
+describe('SPEI / CoDi fail-closed in production', () => {
+  it('SPEI: rejects payment.received with 500 and does NOT touch the DB when secret unset in production', async () => {
+    process.env.NODE_ENV = 'production';
+    delete process.env.STIPAGO_WEBHOOK_SECRET;
+    const app = buildApp();
+
+    const res = await request(app)
+      .post('/webhooks/spei')
+      .set('Content-Type', 'application/json')
+      .send({
+        event_type: 'payment.received',
+        data: { tracking_key: 'FORGED', amount: '999999.00', transaction_id: 'tx_forged' }
+      });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error).toMatch(/secret not configured/i);
+    // No wallet credit path may have run: processSPEIPayment opens a pool client.
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it('CoDi: rejects codi.payment.completed with 500 and does NOT touch the DB when secret unset in production', async () => {
+    process.env.NODE_ENV = 'production';
+    delete process.env.STIPAGO_WEBHOOK_SECRET;
+    const app = buildApp();
+
+    const res = await request(app)
+      .post('/webhooks/codi')
+      .set('Content-Type', 'application/json')
+      .send({
+        event_type: 'codi.payment.completed',
+        data: { qr_id: 'FORGED_QR', payment_id: 'pay_forged' }
+      });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error).toMatch(/secret not configured/i);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it('CoDi: still processes codi.payment.completed in non-production with no secret (dev parity)', async () => {
+    delete process.env.NODE_ENV;
+    delete process.env.STIPAGO_WEBHOOK_SECRET;
+    const app = buildApp();
+
+    const res = await request(app)
+      .post('/webhooks/codi')
+      .set('Content-Type', 'application/json')
+      .send({
+        event_type: 'codi.payment.completed',
+        data: { qr_id: 'QR_DEV', payment_id: 'pay_dev' }
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.received).toBe(true);
   });
 });
 
