@@ -12,10 +12,6 @@ WORKDIR /app
 COPY backend/package*.json ./
 RUN npm ci --include=prod
 
-# Copy prisma schema for client generation
-COPY backend/prisma ./prisma
-RUN npx prisma generate --schema=./prisma/schema.prisma
-
 # Production image
 FROM base AS runner
 WORKDIR /app
@@ -26,10 +22,9 @@ ENV PORT=8080
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 pika
 
-# Copy backend source and generated prisma client
+# Copy backend source (pika runs on raw pg — no prisma)
 COPY --chown=pika:nodejs ./backend ./backend
 COPY --from=deps --chown=pika:nodejs /app/node_modules ./backend/node_modules
-COPY --from=deps --chown=pika:nodejs /app/prisma ./backend/prisma
 
 USER pika
 
