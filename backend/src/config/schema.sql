@@ -92,6 +92,23 @@ CREATE TABLE IF NOT EXISTS webhook_logs (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Refund Applications Table
+-- Records every individual provider refund applied to a transaction so that
+-- replayed refund webhooks (Stripe/MP at-least-once delivery) cannot
+-- double-credit the wallet reversal. One row per provider refund id.
+CREATE TABLE IF NOT EXISTS refund_applications (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  stripe_refund_id VARCHAR(255) UNIQUE NOT NULL, -- provider refund id (mp_* for Mercado Pago)
+  refund_parent_tx_id UUID NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  refund_amount_minor BIGINT NOT NULL,           -- refunded amount in minor units (cents)
+  currency VARCHAR(3) NOT NULL DEFAULT 'MXN',
+  provider VARCHAR(20) NOT NULL DEFAULT 'stripe',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_refund_applications_parent_tx
+  ON refund_applications(refund_parent_tx_id);
+
 -- Update timestamp trigger function
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
