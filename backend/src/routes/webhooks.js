@@ -78,20 +78,33 @@ function isProduction() {
 }
 
 /**
- * Log webhook for debugging and compliance
+ * Log webhook for debugging and compliance.
+ *
+ * Column set matches migration 001's webhook_logs definition:
+ *   webhook_id    VARCHAR(255) UNIQUE NOT NULL
+ *   event_type    VARCHAR(100) NOT NULL
+ *   payload       JSONB NOT NULL
+ *   processed     BOOLEAN DEFAULT false
+ *   processed_at  TIMESTAMP
+ *   error_message TEXT
+ *
+ * Each log row gets a unique webhook_id (provider:event:ms:uuid) so that
+ * repeated calls for the same webhook (processing -> success/error) produce
+ * separate rows without violating the UNIQUE constraint.
  */
 async function logWebhook(provider, event, payload, status, error = null) {
   try {
+    const webhookId = `${provider.toUpperCase()}:${event || 'unknown'}:${Date.now()}:${crypto.randomUUID()}`;
     await pool.query(
-      `INSERT INTO webhook_logs (event, provider, payload, processed, http_status, error, received_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+      `INSERT INTO webhook_logs (webhook_id, event_type, payload, processed, processed_at, error_message)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
       [
-        event,
-        provider.toUpperCase(),
+        webhookId,
+        event || 'unknown',
         JSON.stringify(payload),
         status === 'success',
-        status === 'success' ? 200 : 500,
-        error
+        status === 'success' ? new Date() : null,
+        error || null
       ]
     );
   } catch (logError) {

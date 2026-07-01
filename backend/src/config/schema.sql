@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS transactions (
   counterparty_info JSONB,
   description TEXT,
   metadata JSONB,
+  provider_tx_id VARCHAR(255),
+  failed_at TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -68,6 +70,8 @@ CREATE INDEX IF NOT EXISTS idx_transactions_wallet_id ON transactions(wallet_id)
 CREATE INDEX IF NOT EXISTS idx_transactions_status ON transactions(status);
 CREATE INDEX IF NOT EXISTS idx_transactions_created_at ON transactions(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_transactions_reference_code ON transactions(reference_code);
+CREATE INDEX IF NOT EXISTS idx_transactions_provider_tx_id ON transactions(provider_tx_id)
+  WHERE provider_tx_id IS NOT NULL;
 
 -- Payment Link Indexes
 CREATE INDEX IF NOT EXISTS idx_payment_links_user_id ON payment_links(user_id);
@@ -84,12 +88,19 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 -- Webhook Logs (for SPEI/CoDi integration)
+-- Column set kept in sync with migration 001 so fresh provisions
+-- and migrated DBs share the same structure.
 CREATE TABLE IF NOT EXISTS webhook_logs (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  event_type VARCHAR(50) NOT NULL,
+  webhook_id VARCHAR(255) UNIQUE NOT NULL,
+  event_type VARCHAR(100) NOT NULL,
   payload JSONB NOT NULL,
   processed BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  processed_at TIMESTAMP,
+  error_message TEXT,
+  retry_count INTEGER DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Refund Applications Table

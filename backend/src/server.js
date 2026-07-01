@@ -18,6 +18,7 @@ import {
 
 import v1Routes from './routes/v1.js';
 import authRoutes from './routes/auth.js';
+import { authRateLimiter } from './middleware/rateLimiter.js';
 
 dotenv.config();
 
@@ -110,8 +111,9 @@ app.get('/health', async (req, res) => {
 });
 
 // API routes with security middleware
-app.use('/api/v1/auth', authRoutes);
-app.use('/api/auth', authRoutes);
+// Auth routes: authRateLimiter applied first to block login brute-force
+app.use('/api/v1/auth', authRateLimiter, authRoutes);
+app.use('/api/auth', authRateLimiter, authRoutes);
 app.use('/api/v1', v1Routes);
 app.use('/', v1Routes); // Support /webhooks directly
 

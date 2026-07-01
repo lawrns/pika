@@ -752,3 +752,83 @@ describe('processMercadoPagoSubscription DB logic', () => {
     expect(insertCalls[0][1][1]).toBe('PAUSED');
   });
 });
+
+// ════════════════════════════════════════════════
+// logWebhook column alignment — P0 regression guard
+//
+// Verifies that logWebhook inserts using the migration 001 column set
+// (webhook_id, event_type, payload, processed, processed_at, error_message)
+// and NOT the old broken columns (event, provider, http_status, received_at).
+// A regression here means every webhook audit write would fail silently.
+// ════════════════════════════════════════════════
+describe('logWebhook uses migration-001 column set', () => {
+  it('INSERT references webhook_id and event_type, not the old event/provider/http_status columns', async () => {
+    const app = buildApp();
+
+    // Capture every pool.query call
+    const queryCalls = [];
+    pool.query.mockImplementation(async (...args) => {
+      queryCalls.push(args);
+      return { rows: [] };
+    });
+
+    await request(app)
+      .post('/webhooks/spei')
+      .set('Content-Type', 'application/json')
+      .send({
+        event_type: 'payment.received',
+        data: { tracking_key: 'TRK_LOG_TEST', amount: '100.00', transaction_id: 'tx_log_1' }
+      });
+
+    // At least one INSERT INTO webhook_logs must have been issued
+    const logInserts = queryCalls.filter(
+      ([sql]) => typeof sql === 'string' && /INSERT INTO webhook_logs/i.test(sql)
+    );
+    expect(logInserts.length).toBeGreaterThan(0);
+
+    // Every INSERT must use the correct column names
+    for (const [sql] of logInserts) {
+      // Correct migration-001 columns must be present
+      expect(sql).toMatch(/webhook_id/i);
+      expect(sql).toMatch(/event_type/i);
+      expect(sql).toMatch(/processed_at/i);
+      expect(sql).toMatch(/error_message/i);
+
+      // Broken/old column names must NOT appear
+      expect(sql).not.toMatch(/\bevent\b(?!_type)/);   // 'event' but not 'event_type'
+      expect(sql).not.toMatch(/http_status/i);
+      expect(sql).not.toMatch(/received_at/i);
+      // 'provider' column must not be in the INSERT column list (it was a bogus column)
+      // The word 'provider' may appear in comments but not as a column after INSERT INTO webhook_logs (...)
+      const colList = sql.match(/INSERT INTO webhook_logs\s*\(([^)]+)\)/i)?.[1] || '';
+      expect(colList).not.toMatch(/\bprovider\b/i);
+    }
+  });
+
+  it('logWebhook inserts processed=false and processed_at=null for non-success status', async () => {
+    const app = buildApp();
+
+    const queryCalls = [];
+    pool.query.mockImplementation(async (...args) => {
+      queryCalls.push(args);
+      return { rows: [] };
+    });
+
+    // Trigger an error path (SPEI with missing data will still log)
+    await request(app)
+      .post('/webhooks/spei')
+      .set('Content-Type', 'application/json')
+      .send({ event_type: 'payment.received', data: {} });
+
+    const logInserts = queryCalls.filter(
+      ([sql]) => typeof sql === 'string' && /INSERT INTO webhook_logs/i.test(sql)
+    );
+    expect(logInserts.length).toBeGreaterThan(0);
+
+    // The first log call (status='processing') should have processed=false
+    const firstParams = logInserts[0][1];
+    // processed is $4 (index 3): should be false for non-success status
+    expect(firstParams[3]).toBe(false);
+  });
+});
+
