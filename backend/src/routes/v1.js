@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'crypto';
 import { getDatabase } from '../lib/appwrite.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { requireIdempotency } from '../middleware/idempotency.js';
 import { DemoSpeiProvider } from '../providers/payments/DemoSpeiProvider.js';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -174,7 +175,7 @@ router.post('/contacts', authenticateToken, async (req, res) => {
 });
 
 // ── REQUESTS (COBROS) ──
-router.post('/requests', authenticateToken, async (req, res) => {
+router.post('/requests', authenticateToken, requireIdempotency('create-request'), async (req, res) => {
   try {
     const amountCents = money(req.body.amountCents);
     const { concept, note, contactId } = req.body;
