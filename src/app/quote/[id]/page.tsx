@@ -1,10 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { notFound } from "next/navigation";
 import LangToggle from "@/components/lang-toggle";
-import EvidenceChips from "./evidence-chips";
-import Ticket from "./ticket";
-import LegCard from "./leg-card";
-import StayCard from "./stay-card";
+import QuoteTickets from "./quote-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +57,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   };
 
   return (
-    <main>
+    <main className="quote-page">
       {/* header band */}
       <section style={{ background: "var(--night)", color: "var(--white)" }}>
         <div className="wrap" style={{ padding: "34px 0 40px" }}>
@@ -89,28 +86,22 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       {/* options */}
       <section className="wrap" style={{ padding: "40px 0 20px" }}>
         <div className="kicker"><span className="es">Tres caminos, un criterio: valor total</span><span className="en">Three paths, one criterion: total value</span></div>
-        <div style={{ marginTop: 16 }}>
-          {(options ?? []).map((o) => {
-            const legs: Leg[] = o.flight?.legs ?? [];
-            return (
-              <Ticket
-                key={o.id}
-                label={String(o.label)}
-                headline={String(o.headline)}
-                legs={legs}
-                stay={o.stay}
-                totalMxn={Number(o.total_mxn)}
-                totalUsd={Number(o.total_usd)}
-                totalEur={Number(o.total_eur)}
-                confidence={String(o.confidence)}
-                srcCount={evidence?.filter((e) => e.option_id === o.id).length ?? 0}
-                caveats={(o.caveats ?? []) as string[]}
-                pax={quote.brief?.pax ?? 2}
-                agency={agency}
-              />
-            );
-          })}
-        </div>
+        <QuoteTickets
+          options={(options ?? []).map((o) => ({
+            ...o,
+            srcCount: evidence?.filter((e) => e.option_id === o.id).length ?? 0,
+          }))}
+          agency={agency}
+          quote={{
+            title: quote.title,
+            origin: quote.origin,
+            destination: quote.destination,
+            depart_date: quote.depart_date,
+            return_date: quote.return_date,
+            nights: quote.nights,
+            pax: quote.brief?.pax ?? 2,
+          }}
+        />
       </section>
 
       {/* evidence ledger */}

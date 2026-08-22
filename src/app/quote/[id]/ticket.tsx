@@ -49,7 +49,7 @@ function WhatsAppIcon() {
 
 export default function Ticket({
   label, headline, legs, stay, totalMxn, totalUsd, totalEur,
-  confidence, srcCount, caveats, pax = 2, agency,
+  confidence, srcCount, caveats, pax = 2, agency, onOpen,
 }: {
   label: string;
   headline: string;
@@ -63,6 +63,7 @@ export default function Ticket({
   caveats: string[];
   pax?: number;
   agency: Agency;
+  onOpen: () => void;
 }) {
   const featured = label === "best_value";
   const mxn = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(totalMxn);
@@ -73,7 +74,15 @@ export default function Ticket({
   )}`;
 
   return (
-    <article className={`ticket ${featured ? "featured" : ""}`}>
+    <article
+      className={`ticket ${featured ? "featured" : ""}`}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+      role="button"
+      tabIndex={0}
+      aria-label={`Ver detalles de ${label.replace("_", " ")} — ${mxn}`}
+    >
+      <span className="ticket-open" aria-hidden="true"><span className="es">Ver detalles</span><span className="en">View details</span> →</span>
       {/* MAIN — flight */}
       <div className="ticket-main">
         <div className="ticket-head">

@@ -1,0 +1,102 @@
+/* ---------- light-mode scope for the quote/ticket page ----------
+   The site honors OS dark mode, but tickets must always read on a light
+   canvas. Scope light tokens to .quote-page so nav/footer keep the theme. */
+.quote-page {
+  --night: #101927;
+  --sand: #f5f0e6;
+  --paper: #fffdf8;
+  --card: #ffffff;
+  --ink: #172033;
+  --muted: #667085;
+  --line: rgba(23, 32, 51, 0.14);
+  --line-strong: rgba(23, 32, 51, 0.26);
+  --good-tint: rgba(24, 121, 78, 0.1);
+  --warn-tint: rgba(255, 92, 53, 0.12);
+  --info-tint: rgba(79, 117, 255, 0.11);
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+/* ---------- click-to-open detail sidebar ---------- */
+.qs-backdrop {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(16, 25, 39, 0.42);
+  backdrop-filter: blur(2px);
+  opacity: 0; pointer-events: none;
+  transition: opacity .22s ease;
+}
+.qs-backdrop.open { opacity: 1; pointer-events: auto; }
+
+.qs-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 61;
+  width: min(460px, 100vw);
+  background: var(--card);
+  border-left: 1px solid var(--line);
+  box-shadow: -24px 0 70px rgba(16, 25, 39, 0.28);
+  transform: translateX(103%);
+  transition: transform .3s cubic-bezier(.32,.72,.28,1);
+  display: flex; flex-direction: column;
+}
+.qs-panel.open { transform: translateX(0); }
+@media (prefers-reduced-motion: reduce) { .qs-panel, .qs-backdrop { transition: none; } }
+
+.qs-head {
+  position: relative; padding: 22px 24px 18px;
+  border-bottom: 1px dashed var(--line-strong);
+  background: color-mix(in srgb, var(--night) 96%, black);
+  color: var(--white);
+}
+.qs-close {
+  position: absolute; top: 18px; right: 18px;
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25);
+  background: transparent; color: var(--white); font-size: 17px; line-height: 1; cursor: pointer;
+  display: grid; place-items: center; transition: background .12s ease;
+}
+.qs-close:hover { background: rgba(255,255,255,.12); }
+.qs-flag { background: var(--lime); color: var(--night); font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; }
+.qs-brand { display: flex; align-items: center; gap: 11px; }
+.qs-logo { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; font-family: var(--font-fraunces), serif; font-weight: 800; font-size: 17px; color: var(--white); background: linear-gradient(135deg, var(--blue), var(--electric)); }
+.qs-name { font-family: var(--font-fraunces), serif; font-weight: 700; font-size: 16px; line-height: 1.1; }
+.qs-sub { font-size: 11px; color: rgba(255,255,255,.72); }
+.qs-title { font-family: var(--font-fraunces), serif; font-weight: 600; font-size: 21px; line-height: 1.18; letter-spacing: -0.02em; margin: 13px 0 2px; }
+.qs-price { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-top: 8px; }
+.qs-price .n { font-family: var(--font-fraunces), serif; font-weight: 800; font-size: 32px; letter-spacing: -0.03em; }
+.qs-price .alt { font-family: var(--font-fraunces), serif; font-weight: 400; font-size: 12.5px; color: rgba(255,255,255,.7); }
+
+.qs-body { flex: 1; overflow: auto; padding: 18px 0; }
+.qs-section { padding: 0 24px 18px; }
+.qs-section + .qs-section { border-top: 1px solid var(--line); padding-top: 18px; }
+.qs-kicker { font-family: var(--font-fraunces), serif; font-weight: 600; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--blue); margin-bottom: 10px; }
+
+/* cost breakdown */
+.qs-rows { display: grid; gap: 9px; }
+.qs-row { display: flex; justify-content: space-between; gap: 16px; font-family: var(--font-fraunces), serif; font-size: 13px; }
+.qs-row .l { color: var(--muted); }
+.qs-row .v { color: var(--muted); text-align: right; }
+.qs-row.total { border-top: 1px dashed var(--line-strong); padding-top: 10px; margin-top: 3px; }
+.qs-row.total .l, .qs-row.total .v { color: var(--ink); font-weight: 700; font-size: 14px; }
+.qs-note { margin-top: 10px; font-family: var(--font-fraunces), serif; font-weight: 400; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+/* detailed leg + stay cards inside the panel */
+.qs-leg {
+  border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px;
+  display: grid; gap: 9px; background: var(--paper);
+}
+.qs-leg + .qs-leg { margin-top: 9px; }
+.qs-leg .daterow { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.qs-leg .rt { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.qs-leg .e { font-family: var(--font-fraunces), serif; }
+.qs-leg .e .t { font-weight: 700; font-size: 21px; letter-spacing: -0.02em; line-height: 1; }
+.qs-leg .e .a { font-family: var(--font-mono), monospace; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.qs-leg .e.arr { text-align: right; }
+.qs-leg .mid { display: grid; place-items: center; font-size: 11px; color: var(--accent); font-family: var(--font-fraunces), serif; font-weight: 500; min-width: 0; }
+.qs-leg .carrier { border-top: 1px solid var(--line); padding-top: 8px; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-family: var(--font-fraunces), serif; }
+.qs-leg .carrier b { color: var(--ink); font-weight: 600; }
+
+.qs-stay { border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px; background: var(--paper); display: grid; gap: 8px; }
+.qs-stay .st { font-family: var(--font-fraunces), serif; font-weight: 700; font-size: 14px; }
+.qs-stay .pr { font-family: var(--font-mono), monospace; font-size: 11.5px; color: var(--muted); }
+.qs-stay .meta { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--font-fraunces), serif; font-size: 12.5px; color: var(--muted); }
+
+.qs-foot { padding: 16px 24px 20px; border-top: 1px solid var(--line); }
