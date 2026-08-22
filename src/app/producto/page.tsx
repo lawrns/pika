@@ -1,12 +1,15 @@
 import Link from "next/link";
 import Image from "next/image";
 
+export const metadata = { title: "TRAZA · Producto", description: "Dossier móvil con evidencia, costo total, reglas claras y monitoreo 24/7. La cotización que puedes auditar." };
+
+
 export default function Producto() {
   return (
     <main>
-      <section style={{ background: "var(--night)", color: "#fff", position: "relative", overflow: "hidden" }}>
+      <section style={{ background: "var(--night)", color: "var(--white)", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", inset: 0, opacity: 0.35 }}>
-          <Image src="/img/airport.png" alt="" fill priority sizes="100vw" style={{ objectFit: "cover" }} />
+          <Image src="/img/airport.webp" alt="" fill priority sizes="100vw" style={{ objectFit: "cover" }} />
         </div>
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(rgba(16,25,39,.82), rgba(16,25,39,.9))" }} />
         <div className="wrap" style={{ position: "relative", zIndex: 2, padding: "72px 0 58px" }}>
@@ -30,8 +33,8 @@ export default function Producto() {
             ["Monitoreo", "Después de reservar: vigilamos precio y disrupciones hasta que regreses a casa."],
           ].map(([h, p], i) => (
             <div key={h} className="card reveal" data-d={String(i * 60)}>
-              <h3 style={{ fontSize: 18, margin: "4px 0 8px", letterSpacing: "-0.02em" }}>{h}</h3>
-              <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>{p}</p>
+              <h3 style={{ fontSize: "var(--fs-180)", margin: "4px 0 8px", letterSpacing: "-0.02em" }}>{h}</h3>
+              <p style={{ margin: 0, fontSize: "var(--fs-130)", color: "var(--muted)" }}>{p}</p>
             </div>
           ))}
         </div>
@@ -39,7 +42,7 @@ export default function Producto() {
 
       <section className="block-tight wrap">
         <figure className="imgband reveal" style={{ margin: 0, minHeight: 260 }}>
-          <Image src="/img/studio.png" alt="Estudio amueblado" fill sizes="100vw" style={{ objectFit: "cover", maxHeight: 340 }} />
+          <Image src="/img/studio.webp" alt="Estudio amueblado" fill sizes="100vw" style={{ objectFit: "cover", maxHeight: 340 }} />
         </figure>
       </section>
 

@@ -23,11 +23,11 @@ export default function LangToggle({ dark = false }: { dark?: boolean }) {
           onClick={() => set(l)}
           aria-pressed={lang === l}
           style={{
-            font: "inherit", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase",
+            font: "inherit", fontSize: "var(--fs-110)", letterSpacing: "0.1em", textTransform: "uppercase",
             padding: "6px 12px", borderRadius: 999, cursor: "pointer",
             background: lang === l ? "var(--ink)" : "transparent",
             color: lang === l ? "var(--paper)" : dark ? "var(--cream-muted)" : "var(--muted)",
-            border: `1px solid ${dark ? "rgba(255,255,255,0.22)" : "var(--line)"}`,
+            border: `1px solid ${dark ? "var(--cream-line-strong)" : "var(--line)"}`,
           }}
         >{l}</button>
       ))}

@@ -8,10 +8,10 @@ export default function EvidenceChips({ confidence, count }: { confidence: strin
   const m = map[confidence] ?? map.indicative;
   return (
     <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-      <span className="pill mono" style={{ fontSize: 10 }}>
+      <span className="pill mono" style={{ fontSize: "var(--fs-100)" }}>
         <span className="dot" style={{ background: m.color }} />{m.label}
       </span>
-      <span className="pill mono" style={{ fontSize: 10 }}>{count} src</span>
+      <span className="pill mono" style={{ fontSize: "var(--fs-100)" }}>{count} src</span>
     </span>
   );
 }

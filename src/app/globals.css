@@ -8,7 +8,7 @@
   --paper: #fffdf8;
   --card: #ffffff;
   --ink: #172033;
-  --muted: #667085;
+  --muted: #57637A;
   --line: rgba(23, 32, 51, 0.14);
   --line-strong: rgba(23, 32, 51, 0.28);
   --good: #18794e;
@@ -208,3 +208,27 @@ footer.site a:hover { color: var(--lime); }
 .toggle { display: inline-flex; background: var(--sand); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .toggle button { font: inherit; font-size: 12px; font-weight: 600; border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
 .toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* numeric font-size tokens (generated) */
+:root{--fs-9:9.0px, --fs-95:95.0px, --fs-10:10.0px, --fs-105:10.5px, --fs-11:11.0px, --fs-115:11.5px, --fs-12:12.0px, --fs-125:12.5px, --fs-13:13.0px, --fs-135:13.5px, --fs-14:14.0px, --fs-17:17.0px, --fs-18:18.0px, --fs-19:19.0px, --fs-20:20.0px, --fs-22:22.0px, --fs-23:23.0px, --fs-24:24.0px, --fs-26:26.0px, --fs-27:27.0px, --fs-28:28.0px, --fs-30:30.0px, --fs-32:32.0px, --fs-34:34.0px, --fs-40:40.0px, --fs-42:42.0px}
+
+/* a11y & polish additions */
+:target { scroll-margin-top: 76px; }
+.chip-btn, .toggle button { min-height: 34px; }
+.lang-toggle button, .lang-toggle button[aria-pressed] { min-height: 34px; }
+@media print {
+  .nav, footer.site, .btn, .console, #consola { display: none !important; }
+  body { background: #fff; color: #000; font-size: 12pt; }
+  section { padding: 8px 0 !important; background: #fff !important; color: #000 !important; }
+  .card, table.money th, table.money td { border-color: #bbb !important; }
+  a { color: #000; text-decoration: underline; }
+  img { max-height: 300px; object-fit: cover; }
+}
+
+:root{
+  --white:#ffffff;
+  --cream-line-strong:rgba(255,255,255,0.22);
+  --white-a04:rgba(255,255,255,0.04);
+  --white-a05:rgba(255,255,255,0.05);
+  --white-a06:rgba(255,255,255,0.06);
+}

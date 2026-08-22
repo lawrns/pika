@@ -2,6 +2,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabaseAdmin } from "@/lib/supabase";
 
+export const metadata = { title: "TRAZA para agencias de viajes", description: "El motor de cotización para tu agencia: WhatsApp + correo entran, dossier con tu marca sale. De horas a minutos." };
+
+
 export const dynamic = "force-dynamic";
 
 export default async function Agencias() {
@@ -18,7 +21,7 @@ export default async function Agencias() {
 
   return (
     <main>
-      <section style={{ background: "var(--night)", color: "#fff" }}>
+      <section style={{ background: "var(--night)", color: "var(--white)" }}>
         <div className="wrap" style={{ padding: "64px 0 52px", maxWidth: 780 }}>
           <div className="kicker on-dark">Para agencias de viajes</div>
           <h1 className="display" style={{ fontSize: "clamp(34px,5vw,58px)", margin: "14px 0 14px" }}>
@@ -50,8 +53,8 @@ export default async function Agencias() {
             ["6", "agentes por cotización"],
           ].map(([n, t], i) => (
             <div key={String(n) + i} className="card card-hover reveal" data-d={String(i * 60)}>
-              <div className="serif" style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.03em" }}>{n}</div>
-              <div style={{ color: "var(--muted)", fontSize: 12.5, marginTop: 6 }}>{t}</div>
+              <div className="serif" style={{ fontSize: "var(--fs-340)", fontWeight: 700, letterSpacing: "-0.03em" }}>{n}</div>
+              <div style={{ color: "var(--muted)", fontSize: "var(--fs-125)", marginTop: 6 }}>{t}</div>
             </div>
           ))}
         </div>
@@ -90,9 +93,9 @@ export default async function Agencias() {
               ["04", "El cliente decide", "Dossier con tu marca, evidencia incluida."],
             ].map(([n, h, p], i) => (
               <div key={n} className="card card-hover reveal" data-d={String(i * 70)} style={{ minHeight: 180 }}>
-                <span className="mono" style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.12em", color: "var(--orange)" }}>{n}</span>
-                <h3 style={{ fontSize: 18, margin: "40px 0 6px" }}>{h}</h3>
-                <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>{p}</p>
+                <span className="mono" style={{ fontSize: "var(--fs-105)", fontWeight: 800, letterSpacing: "0.12em", color: "var(--orange)" }}>{n}</span>
+                <h3 style={{ fontSize: "var(--fs-180)", margin: "40px 0 6px" }}>{h}</h3>
+                <p style={{ margin: 0, fontSize: "var(--fs-130)", color: "var(--muted)" }}>{p}</p>
               </div>
             ))}
           </div>
@@ -112,7 +115,7 @@ export default async function Agencias() {
             <Link href="/ops" className="btn outline" style={{ marginTop: 18 }}>Abrir el tablero real ↗</Link>
           </div>
           <figure className="shot-frame reveal" data-d="120" style={{ margin: 0 }}>
-            <Image src="/img/airport.png" alt="Tablero TRAZA para agencias" width={720} height={420} style={{ width: "100%", height: "auto", opacity: 0.9 }} />
+            <Image src="/img/airport.webp" alt="Tablero TRAZA para agencias" width={720} height={420} style={{ width: "100%", height: "auto", opacity: 0.9 }} />
           </figure>
         </div>
       </section>

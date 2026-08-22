@@ -10,9 +10,27 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const plex = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "TRAZA · De un mensaje a un viaje comprobado",
+  metadataBase: new URL("https://trazar.mx"),
+  title: {
+    default: "TRAZA · De un mensaje a un viaje comprobado",
+    template: "%s · TRAZA",
+  },
   description:
     "Travel Intelligence Network. Agentes de IA que investigan, verifican y convierten viajes complejos en cotizaciones auditables en minutos.",
+  openGraph: {
+    type: "website",
+    locale: "es_MX",
+    siteName: "TRAZA",
+    title: "TRAZA · De un mensaje a un viaje comprobado",
+    description: "Seis agentes investigan, verifican y convierten tu viaje en una cotización auditable en minutos.",
+    images: [{ url: "/img/paris-hero.webp", width: 1536, height: 1024, alt: "TRAZA — París al atardecer" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TRAZA · De un mensaje a un viaje comprobado",
+    description: "Cotizaciones de viaje auditables en minutos. Travel Intelligence Network.",
+    images: ["/img/paris-hero.webp"],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

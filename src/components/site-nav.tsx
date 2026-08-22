@@ -10,14 +10,14 @@ export default function SiteNav() {
             aria-hidden
             style={{
               width: 30, height: 30, borderRadius: "50% 50% 50% 6px",
-              background: "var(--orange)", color: "#fff",
+              background: "var(--orange)", color: "var(--white)",
               display: "grid", placeItems: "center",
-              transform: "rotate(-8deg)", fontSize: 14, fontWeight: 800,
+              transform: "rotate(-8deg)", fontSize: "var(--fs-140)", fontWeight: 800,
             }}
           >
             ↗
           </span>
-          <span style={{ fontWeight: 900, letterSpacing: "-0.04em", fontSize: 18 }}>TRAZA</span>
+          <span style={{ fontWeight: 900, letterSpacing: "-0.04em", fontSize: "var(--fs-180)" }}>TRAZA</span>
         </Link>
         <nav className="nav-links">
           <Link href="/agencias">Agencias</Link>
@@ -25,7 +25,7 @@ export default function SiteNav() {
           <Link href="/motor">El motor</Link>
           <Link href="/precios">Precios</Link>
           <Link href="/demo-paris">Demo</Link>
-          <Link href="/ops" className="mono" style={{ fontSize: 11.5 }}>Consola ↗</Link>
+          <Link href="/ops" className="mono" style={{ fontSize: "var(--fs-115)" }}>Consola ↗</Link>
         </nav>
         <LangToggle />
       </div>

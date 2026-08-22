@@ -1,6 +1,17 @@
 import { runAgent, Trace } from "./llm";
 import { supabaseAdmin } from "@/lib/supabase";
 
+const CANON = ["lowest", "best_value", "smoothest"] as const;
+function normalizeLabel(raw: string, i: number): (typeof CANON)[number] {
+  const l = raw.toLowerCase();
+  if (CANON.includes(l as (typeof CANON)[number])) return l as (typeof CANON)[number];
+  if (/menor|barat|low|economi/i.test(l)) return "lowest";
+  if (/valor|value|recomend/i.test(l) || /mejor valor/i.test(l)) return "best_value";
+  if (/fluido|confort|premium|smooth/i.test(l)) return "smoothest";
+  return CANON[Math.min(i, 2)];
+}
+
+
 type Brief = {
   pax: number;
   origin: string;
@@ -144,7 +155,7 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
 
   const packages = (landed as { packages?: Record<string, unknown>[] }).packages ?? [];
   for (const [i, p] of packages.entries()) {
-    const label = String(p.label ?? ["lowest", "best_value", "smoothest"][i]);
+    const label = normalizeLabel(String(p.label ?? ["lowest", "best_value", "smoothest"][i]), i);
     const isApartment = label !== "smoothest";
     const { data: opt } = await db.from("quote_options").insert({
       quote_id: quote.id,

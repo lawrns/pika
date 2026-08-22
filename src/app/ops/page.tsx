@@ -29,10 +29,10 @@ export default async function Ops() {
             {(quotes ?? []).map((q) => (
               <tr key={q.id}>
                 <td style={{ fontWeight: 600 }}>{q.title}</td>
-                <td><span className="pill mono" style={{ fontSize: 10 }}><span className="dot" />{q.status}</span></td>
-                <td className="mono" style={{ fontSize: 12 }}>{q.origin}→{q.destination}</td>
-                <td className="mono" style={{ fontSize: 12 }}>{q.depart_date} → {q.return_date} ({q.nights}n)</td>
-                <td className="num"><Link href={`/quote/${q.id}`} className="btn ghost" style={{ fontSize: 12, padding: "6px 12px" }}><span className="es">Abrir</span><span className="en">Open</span></Link></td>
+                <td><span className="pill mono" style={{ fontSize: "var(--fs-100)" }}><span className="dot" />{q.status}</span></td>
+                <td className="mono" style={{ fontSize: "var(--fs-120)" }}>{q.origin}→{q.destination}</td>
+                <td className="mono" style={{ fontSize: "var(--fs-120)" }}>{q.depart_date} → {q.return_date} ({q.nights}n)</td>
+                <td className="num"><Link href={`/quote/${q.id}`} className="btn ghost" style={{ fontSize: "var(--fs-120)", padding: "6px 12px" }}><span className="es">Abrir</span><span className="en">Open</span></Link></td>
               </tr>
             ))}
             {!quotes?.length && <tr><td colSpan={5} style={{ color: "var(--muted)" }}><span className="es">Sin cotizaciones aún.</span><span className="en">No quotes yet.</span></td></tr>}
@@ -40,10 +40,10 @@ export default async function Ops() {
         </table>
       </div>
 
-      <h2 className="serif" style={{ fontSize: 22, margin: "34px 0 12px", fontWeight: 600 }}>
+      <h2 className="serif" style={{ fontSize: "var(--fs-220)", margin: "34px 0 12px", fontWeight: 600 }}>
         <span className="es">Últimos pasos del motor (decision graph)</span><span className="en">Latest engine steps (decision graph)</span>
       </h2>
-      <div className="card mono" style={{ fontSize: 12, fontFamily: "var(--font-mono)", display: "grid", gap: 6 }}>
+      <div className="card mono" style={{ fontSize: "var(--fs-120)", fontFamily: "var(--font-mono)", display: "grid", gap: 6 }}>
         {(traces ?? []).map((t, i) => (
           <div key={i} style={{ display: "flex", gap: 10, flexWrap: "wrap", borderBottom: "1px solid var(--line)", paddingBottom: 6 }}>
             <span style={{ color: "var(--muted)" }}>{new Date(t.created_at).toISOString().slice(11, 19)}</span>
