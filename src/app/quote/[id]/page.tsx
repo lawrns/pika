@@ -50,6 +50,15 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const { data: evidence } = await db
     .from("evidence").select("*").in("option_id", optionIds.length ? optionIds : ["-"]);
 
+  // White-label agency branding (SaS). Derive from quote.brief?.agency if present,
+  // else fall back to the demo bureau. Exposed to clients as a customizable prop.
+  const agency = {
+    name: String(quote.brief?.agency?.name ?? "Tu Agencia · TRAZA"),
+    initials: String(quote.brief?.agency?.initials ?? "TA"),
+    logoUrl: quote.brief?.agency?.logoUrl as string | undefined,
+    whatsapp: String(quote.brief?.agency?.whatsapp ?? "5216141234567"),
+  };
+
   return (
     <main>
       {/* header band */}
@@ -97,6 +106,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                 srcCount={evidence?.filter((e) => e.option_id === o.id).length ?? 0}
                 caveats={(o.caveats ?? []) as string[]}
                 pax={quote.brief?.pax ?? 2}
+                agency={agency}
               />
             );
           })}
