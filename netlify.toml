@@ -5,10 +5,15 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Long-running engine: raise sync function timeout (Netlify Pro max 60s).
+[functions]
+  node_bundler = "esbuild"
+  [functions."engine-handler"]
+    max_duration = 60
+
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
-# Engine SSE + quote pages need the SSR runtime; everything else is static.
 [[headers]]
   for = "/api/*"
   [headers.values]
