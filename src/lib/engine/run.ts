@@ -11,7 +11,6 @@ function normalizeLabel(raw: string, i: number): (typeof CANON)[number] {
   return CANON[Math.min(i, 2)];
 }
 
-
 type Brief = {
   pax: number;
   origin: string;
@@ -35,68 +34,89 @@ export type EngineResult = {
   traces: Trace[];
 };
 
+/** Run a single agent with tracing + a per-agent timeout so one slow LLM call
+ *  can't blow the whole function's wall-clock budget. */
+async function step<T>(
+  name: string, action: string, system: string, payload: Record<string, unknown>,
+  traces: Trace[], timeoutMs: number
+): Promise<{ ok: true; result: T } | { ok: false; fallback: T }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`${name} timed out`)), timeoutMs); });
+  try {
+    const { result, trace } = await Promise.race([
+      runAgent<T>(name, action, system, payload, (t) => traces.push(t)),
+      timeout,
+    ]);
+    return { ok: true, result };
+  } catch (e) {
+    return { ok: false, fallback: {} as T };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+
+function val<T>(r: { ok: true; result: T } | { ok: false; fallback: T }): T {
+  return r.ok ? r.result : r.fallback;
+}
+
+
 export async function runEngine(message: string): Promise<EngineResult> {
   const traces: Trace[] = [];
-  const onTrace = (t: Trace) => traces.push(t);
   const db = supabaseAdmin();
+  const AGENT_TIMEOUT = 30000; // 30s per agent; total stays under the sync window
 
-  // 1. brief agent — parse the message
-  const { result: brief } = await runAgent<Brief>(
+  // 1. brief — must succeed; it defines everything
+  const briefRes = await step<Brief>(
     "brief", "parse_message",
     `Eres el agente de brief de TRAZA. Convierte un mensaje de WhatsApp en un brief estructurado de viaje.
 Devuelve JSON: {"pax":int,"origin":"IATA o ciudad","destination":"IATA o ciudad","depart_date":"YYYY-MM-DD","return_date":"YYYY-MM-DD","trip_type":"leisure|family|business","constraints":["..."],"confidence":0-1}.
 Año actual: 2026. Si falta el año usa el próximo año lógico. Si falta un campo, infiere el más razonable y agrégalo a constraints como "asumido: X".`,
-    { message },
-    onTrace
-  );
+    { message }, traces, AGENT_TIMEOUT
+  ).then(async (r) => {
+    if (r.ok) return r;
+    throw new Error("brief_failed");
+  });
+  const brief = briefRes.result;
+  const nights = nightsBetween(brief.depart_date, brief.return_date);
 
-  // 2. route agent — nearby airports + transit rules
-  const { result: route } = await runAgent<Record<string, unknown>>(
-    "route", "airports_and_transit",
-    `Eres el agente de rutas de TRAZA para México. Dado origen y destino, evalúa aeropuertos candidatos (p.ej. CUU/CJS/ELP/MTY/MEX) y reglas de tránsito (ESTA para EUA, Schengen 90 días).
+  // 2 + 4 PARALLEL: route (needs brief) and lodging (needs brief only)
+  const [routeRes, stayRes] = await Promise.all([
+    step<Record<string, unknown>>("route", "airports_and_transit",
+      `Eres el agente de rutas de TRAZA para México. Dado origen y destino, evalúa aeropuertos candidatos (p.ej. CUU/CJS/ELP/MTY/MEX) y reglas de tránsito (ESTA para EUA, Schengen 90 días).
 Devuelve JSON: {"candidates":[{"iata":"...","verdict":"prefer|reject","reason":"..."}],"chosen_origin":"...","chosen_dest":"...","visa_notes":["..."],"confidence":0-1}.
 Rechaza rutas que requieran tránsito en EUA salvo que el usuario lo pida.`,
-    { brief },
-    onTrace
-  );
+      { brief }, traces, AGENT_TIMEOUT),
+    step<Record<string, unknown>>("lodging", "long_stay",
+      `Eres el agente de alojamiento de TRAZA. Dado destino y noches, aplica la inversión de larga estancia: compara hotel 3-4★ por noche vs estudio amueblado/aparthotel por mes. Para estancias >21 noches el piso casi siempre gana.
+Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"monthly_eur":[low,high],"providers":["..."],"districts":["..."]},"verdict":"...","confidence":0-1}.`,
+      { destination: brief.destination, nights }, traces, AGENT_TIMEOUT),
+  ]);
+  const route = val(routeRes) ?? {};
+  const stay = val(stayRes) ?? {};
 
-  // 3. airfare agent — structure + honest band
-  const { result: air } = await runAgent<Record<string, unknown>>(
-    "airfare", "structure_and_band",
+  // 3. airfare — needs brief + route
+  const airRes = await step<Record<string, unknown>>("airfare", "structure_and_band",
     `Eres el agente de tarifas de TRAZA. Con la ruta elegida propone 2-3 estructuras de vuelo (aerolínea, conexión, duración típica) y una banda de precio ida-y-vuelta por persona en USD realista para fechas con 1-13 meses de anticipación. Marca todo como "indicative".
 Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","return":"...","duration":"...","stops":int}],"band_usd_pp":[low,high],"fare_brand":"...","bags":"...","confidence":0-1}.`,
-    { brief, route },
-    onTrace
-  );
+    { brief, route }, traces, AGENT_TIMEOUT);
+  const air = val(airRes) ?? {};
 
-  // 4. lodging agent — long-stay inversion
-  const { result: stay } = await runAgent<Record<string, unknown>>(
-    "lodging", "long_stay",
-    `Eres el agente de alojamiento de TRAZA. Dado destino y noches, aplica la inversión de larga estancia: compara hotel 3-4★ por noche vs estudio amueblado/aparthotel por mes. Para estancias >21 noches el piso casi siempre gana.
-Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"monthly_eur":[low,high],"providers":["..."],"districts":["..."]},"verdict":"...","confidence":0-1}.`,
-    { destination: brief.destination, nights: nightsBetween(brief.depart_date, brief.return_date) },
-    onTrace
-  );
-
-  // 5. landed cost agent — single comparable numbers
+  // 5 + 6 PARALLEL: landed (needs brief+air+stay) and risk (needs brief+route+air)
   const fx = { usd_mxn: 16.96, eur_mxn: 19.81, note: "bandera ago-2026, refrescar al emitir" };
-  const { result: landed } = await runAgent<Record<string, unknown>>(
-    "landed_cost", "package_math",
-    `Eres el agente de costo total de TRAZA. Con tarifa banda por persona y estadía, calcula 3 paquetes (lowest/best_value/smoothest) con totales para TODOS los pasajeros en MXN, USD y EUR. Tipo de cambio: ${JSON.stringify(fx)}.
+  const [landedRes, risksRes] = await Promise.all([
+    step<Record<string, unknown>>("landed_cost", "package_math",
+      `Eres el agente de costo total de TRAZA. Con tarifa banda por persona y estadía, calcula 3 paquetes (lowest/best_value/smoothest) con totales para TODOS los pasajeros en MXN, USD y EUR. Tipo de cambio: ${JSON.stringify(fx)}.
 Devuelve JSON: {"packages":[{"label":"lowest|best_value|smoothest","headline":"...","total_mxn":int,"total_usd":int,"total_eur":int,"caveats":["..."]}],"confidence":0-1}.
 Los totales deben ser aritmética consistente (2 pax por defecto). Caveats honestos: "no bloqueado", "depósito aparte", etc.`,
-    { brief, air, stay, fx },
-    onTrace
-  );
-
-  // 6. risk agent
-  const { result: risks } = await runAgent<Record<string, unknown>>(
-    "risk", "transfer_and_docs",
-    `Eres el agente de riesgo de TRAZA. Evalúa riesgo de conexión (MCT, misma-escala, separado), documentos (pasaporte vigencia, visa, ESTA), temporada y eventos.
+      { brief, air, stay, fx }, traces, AGENT_TIMEOUT),
+    step<Record<string, unknown>>("risk", "transfer_and_docs",
+      `Eres el agente de riesgo de TRAZA. Evalúa riesgo de conexión (MCT, misma-escala, separado), documentos (pasaporte vigencia, visa, ESTA), temporada y eventos.
 Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_notes":["..."],"confidence":0-1}.`,
-    { brief, route, air },
-    onTrace
-  );
+      { brief, route, air }, traces, AGENT_TIMEOUT),
+  ]);
+  const landed = val(landedRes) ?? {};
+  const risks = val(risksRes) ?? {};
 
   // persist quote + options + traces
   const { data: client } = await db
@@ -106,7 +126,6 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
 
   const chosenOrigin = String((route as { chosen_origin?: string }).chosen_origin ?? brief.origin ?? "").slice(0, 3).toUpperCase();
   const chosenDest = String((route as { chosen_dest?: string }).chosen_dest ?? brief.destination ?? "").slice(0, 3).toUpperCase();
-  const nights = nightsBetween(brief.depart_date, brief.return_date);
   const quoteRow = {
     client_id: client?.id ?? null,
     brief: { ...brief, source_message: message },
@@ -120,7 +139,6 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
   const { data: quote, error: qerr } = await db.from("quotes").insert(quoteRow).select("id").single();
   if (qerr || !quote) throw new Error(`quote insert: ${qerr?.message}`);
 
-  // normalize stay into the shape the dossier renders
   const stayRaw = stay as {
     hotel?: { nightly_eur?: number[] };
     apartment?: { monthly_eur?: number[]; providers?: string[]; districts?: string[] };
@@ -136,7 +154,6 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
     verdict: stayRaw.verdict,
   };
 
-  // normalize first two flight structures into legs
   const structures = ((air as { structures?: Record<string, unknown>[] }).structures ?? []).slice(0, 2);
   const legs = structures.map((s, i) => ({
     from: i === 0 ? chosenOrigin : chosenDest,
@@ -161,7 +178,7 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
       quote_id: quote.id,
       label,
       headline: p.headline ?? `Opción ${i + 1}`,
-      flight: { legs: isApartment ? legs : legs, band_usd_pp: bandUsd, bags: (air as { bags?: string }).bags },
+      flight: { legs, band_usd_pp: bandUsd, bags: (air as { bags?: string }).bags },
       stay: isApartment ? stayNormalized : { ...stayNormalized, type: "hotel_4star", provider: "Hotel 3–4★ (tarifas publicadas)" },
       total_mxn: p.total_mxn ?? 0,
       total_usd: p.total_usd ?? 0,
@@ -171,7 +188,6 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
       rank: label === "best_value" ? 1 : i + 2,
     }).select("id").single();
 
-    // evidence rows so the ledger is never empty — honest about method
     if (opt) {
       await db.from("evidence").insert([
         {
@@ -192,7 +208,7 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
     }
   }
 
-  for (const t of traces) {
+  for (const t of traces.slice(0, 40)) {
     await db.from("decision_traces").insert({
       quote_id: quote.id, agent: t.agent, action: t.action,
       output: t.detail, confidence: t.confidence, duration_ms: t.ms,
