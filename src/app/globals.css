@@ -160,6 +160,16 @@ footer.site .footer-col { display: flex; flex-direction: column; gap: 10px; }
 footer.site .footer-title { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lime); margin-bottom: 4px; }
 footer.site .footer-col a { color: rgba(255,255,255,0.8); text-decoration: none; font-size: 13px; transition: color 0.12s ease; }
 footer.site .footer-col a:hover { color: var(--lime); }
+/* mobile: stack evidence table into rows */
+@media (max-width: 720px) {
+  table.money thead { display: none; }
+  table.money, table.money tbody, table.money tr, table.money td { display: block; width: 100%; }
+  table.money tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  table.money td { border-bottom: 0; padding: 3px 0; }
+  table.money td:first-child { font-weight: 700; color: var(--ink); padding-top: 6px; }
+  table.money td.num { text-align: left; }
+}
+
 footer.site .footer-bottom { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; padding-top: 24px; border-top: 1px solid var(--cream-line); font-size: 11.5px; color: rgba(255,255,255,0.5); }
 footer.site .row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
 footer.site a { color: rgba(255,255,255,0.85); text-decoration: none; }

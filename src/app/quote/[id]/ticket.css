@@ -1,0 +1,115 @@
+/* ---------- boarding-pass ticket (horizontal) ---------- */
+.ticket {
+  display: grid;
+  grid-template-columns: 1fr 210px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+}
+.ticket.featured { border: 2px solid var(--ink); box-shadow: var(--shadow-md); }
+.ticket + .ticket { margin-top: 16px; }
+
+/* left: flight body */
+.ticket-main { padding: 22px 26px; min-width: 0; }
+
+.ticket-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding-bottom: 14px; border-bottom: 1px dashed var(--line-strong);
+}
+.ticket-label { font-size: var(--fs-105); font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--blue); }
+.ticket-head .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* price band */
+.ticket-price-row {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 18px; padding: 16px 0 4px; flex-wrap: wrap;
+}
+.ticket-headline { font-size: var(--fs-lg); color: var(--muted); margin: 0; }
+.ticket-price { text-align: right; }
+.ticket-price .n {
+  font-family: var(--font-fraunces), serif; font-weight: 700;
+  font-size: clamp(30px, 3.6vw, 42px); letter-spacing: -0.03em; line-height: 1;
+}
+.ticket-price .alt { color: var(--muted); font-size: var(--fs-120); margin-top: 3px; }
+.best-flag {
+  display: inline-block; background: var(--lime); color: var(--night);
+  font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 999px; margin-bottom: 6px;
+}
+
+/* route strip — the boarding pass spine */
+.route-strip {
+  display: grid; grid-template-columns: auto 1fr auto;
+  gap: 18px; align-items: center;
+  padding: 18px 0 14px;
+}
+.endpoint { min-width: 86px; }
+.endpoint .time { font-family: var(--font-fraunces), serif; font-size: clamp(24px, 2.8vw, 34px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.endpoint .apt { font-family: var(--font-mono), monospace; font-size: var(--fs-110); color: var(--muted); margin-top: 4px; }
+.endpoint.arr { text-align: right; }
+.flightpath { position: relative; height: 32px; }
+.flightpath .line {
+  position: absolute; left: 10px; right: 10px; top: 50%;
+  border-top: 2px dotted var(--line-strong);
+}
+.flightpath .plane {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -58%) rotate(90deg);
+  background: var(--card); color: var(--orange); font-size: 17px; padding: 0 8px; line-height: 1;
+}
+.flightpath .meta {
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+  white-space: nowrap; font-family: var(--font-mono), monospace;
+  font-size: var(--fs-105); color: var(--accent); margin-top: 5px;
+}
+
+/* leg facts row */
+.ticket-facts {
+  display: flex; flex-wrap: wrap; gap: 8px 22px;
+  border-top: 1px solid var(--line); padding-top: 12px;
+  font-family: var(--font-mono), monospace; font-size: var(--fs-115); color: var(--muted);
+}
+.ticket-facts b { color: var(--ink); font-weight: 500; }
+
+/* caveats inside main */
+.ticket-caveats { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--fs-130); color: var(--muted); }
+.ticket-caveats li { padding: 7px 0; border-top: 1px solid var(--line); }
+
+/* right: stub (stay) */
+.ticket-stub {
+  border-left: 2px dashed var(--line-strong);
+  padding: 22px 20px;
+  display: flex; flex-direction: column; gap: 10px;
+  background: color-mix(in srgb, var(--sand) 55%, transparent);
+  position: relative;
+}
+/* punch holes on the dashed divider */
+.ticket-stub::before, .ticket-stub::after {
+  content: ""; position: absolute; left: -11px; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--paper); border: 1px solid var(--line);
+}
+.ticket-stub::before { top: -11px; }
+.ticket-stub::after { bottom: -11px; }
+.stub-title { font-size: var(--fs-105); font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: var(--gold); }
+.stub-provider { font-family: var(--font-mono), monospace; font-size: var(--fs-115); color: var(--ink); }
+.stub-meta { font-family: var(--font-mono), monospace; font-size: var(--fs-110); color: var(--muted); line-height: 1.7; }
+.stub-nights {
+  margin-top: auto; align-self: flex-start;
+  font-family: var(--font-fraunces), serif; font-size: var(--fs-xl); font-weight: 700;
+}
+
+@media (max-width: 860px) {
+  .ticket { grid-template-columns: 1fr; }
+  .ticket-stub {
+    border-left: 0; border-top: 2px dashed var(--line-strong);
+    flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+  }
+  .ticket-stub::before { top: -11px; left: -11px; }
+  .ticket-stub::after { top: -11px; left: auto; right: -11px; bottom: auto; }
+  .stub-nights { margin-top: 0; margin-left: auto; }
+}
+@media print {
+  .ticket { break-inside: avoid; box-shadow: none; }
+}

@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { notFound } from "next/navigation";
 import LangToggle from "@/components/lang-toggle";
 import EvidenceChips from "./evidence-chips";
+import Ticket from "./ticket";
 import LegCard from "./leg-card";
 import StayCard from "./stay-card";
 
@@ -79,36 +80,24 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       {/* options */}
       <section className="wrap" style={{ padding: "40px 0 20px" }}>
         <div className="kicker"><span className="es">Tres caminos, un criterio: valor total</span><span className="en">Three paths, one criterion: total value</span></div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 14, marginTop: 16 }}>
-          {(options ?? []).map((o, i) => {
+        <div style={{ marginTop: 16 }}>
+          {(options ?? []).map((o) => {
             const legs: Leg[] = o.flight?.legs ?? [];
-            const stay: Stay | null = o.stay;
-            const best = o.label === "best_value";
             return (
-              <article key={o.id} className="card" style={best ? { border: "1.5px solid var(--ink)", background: "var(--paper-2)" } : {}}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="kicker">{o.label === "lowest" ? <><span className="es">A · Menor costo aceptable</span><span className="en">A · Lowest acceptable</span></> : o.label === "best_value" ? <><span className="es">B · Mejor valor ★</span><span className="en">B · Best value ★</span></> : <><span className="es">C · Más fluido</span><span className="en">C · Smoothest</span></>}</span>
-                  <EvidenceChips confidence={o.confidence} count={evidence?.filter((e) => e.option_id === o.id).length ?? 0} />
-                </div>
-                <h2 className="serif" style={{ fontSize: "var(--fs-220)", margin: "10px 0 4px", fontWeight: 600, letterSpacing: "-0.01em", minHeight: 58 }}>{o.headline}</h2>
-                <div className="serif" style={{ fontSize: "var(--fs-320)", fontWeight: 600, margin: "6px 0 2px" }}>
-                  {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(Number(o.total_mxn))}
-                </div>
-                <div style={{ color: "var(--muted)", fontSize: "var(--fs-125)" }}>
-                  ≈ {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(o.total_usd))} · {new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(Number(o.total_eur))} · 2 pax
-                </div>
-
-                <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
-                  {legs.map((leg, j) => <LegCard key={j} leg={leg} />)}
-                  {stay && <StayCard stay={stay} />}
-                </div>
-
-                <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", fontSize: "var(--fs-130)" }}>
-                  {(o.caveats ?? []).map((c: string, j: number) => (
-                    <li key={j} style={{ borderTop: "1px solid var(--line)", padding: "8px 0", color: "var(--muted)" }}>⚠ {c}</li>
-                  ))}
-                </ul>
-              </article>
+              <Ticket
+                key={o.id}
+                label={String(o.label)}
+                headline={String(o.headline)}
+                legs={legs}
+                stay={o.stay}
+                totalMxn={Number(o.total_mxn)}
+                totalUsd={Number(o.total_usd)}
+                totalEur={Number(o.total_eur)}
+                confidence={String(o.confidence)}
+                srcCount={evidence?.filter((e) => e.option_id === o.id).length ?? 0}
+                caveats={(o.caveats ?? []) as string[]}
+                pax={quote.brief?.pax ?? 2}
+              />
             );
           })}
         </div>
