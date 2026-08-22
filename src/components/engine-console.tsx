@@ -36,48 +36,18 @@ export default function EngineConsole() {
     setTimings(AGENTS.map(() => null));
 
     try {
-      const res = await fetch("/api/engine/stream", {
+      const res = await fetch("/api/engine", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
       });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.quoteId) throw new Error(data.error === "engine_failed" ? "El motor no respondió. Intenta de nuevo." : (data.error || `HTTP ${res.status}`));
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      let quoteId: string | null = null;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const parts = buf.split("\n\n");
-        buf = parts.pop() ?? "";
-        for (const part of parts) {
-          const line = part.split("\n").find((l) => l.startsWith("data: "));
-          if (!line) continue;
-          const ev = JSON.parse(line.slice(6));
-          if (ev.type === "agent_start") {
-            const idx = AGENTS.findIndex(([a]) => a === ev.agent);
-            setPhase((p) => ({ ...p, active: idx }));
-          } else if (ev.type === "agent_done") {
-            const idx = AGENTS.findIndex(([a]) => a === ev.agent);
-            setPhase((p) => {
-              const d = [...p.done]; d[idx] = true;
-              return { ...p, done: d, active: Math.min(idx + 1, AGENTS.length - 1) };
-            });
-            setTimings((t) => { const n = [...t]; n[idx] = ev.trace?.ms ?? null; return n; });
-          } else if (ev.type === "done") {
-            quoteId = ev.quoteId;
-          } else if (ev.type === "error") {
-            throw new Error(ev.error);
-          }
-        }
-      }
-
+      // optimistic: reveal all steps as done (engine is opaque to the client now)
+      setTimings(AGENTS.map((_, i) => i === 5 ? Math.round((data.ms ?? 0) / 1000) : null));
       setPhase({ status: "idle", done: AGENTS.map(() => true), active: -1 });
-      if (quoteId) setTimeout(() => router.push(`/quote/${quoteId}`), 700);
+      setTimeout(() => router.push(`/quote/${data.quoteId}`), 500);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
       setPhase({ status: "error", done: AGENTS.map(() => false), active: -1 });
@@ -102,7 +72,7 @@ export default function EngineConsole() {
           {phase.status === "running" ? "Investigando…" : "Cotiza tu viaje gratis"}
         </button>
         <span style={{ fontSize: "var(--fs-11)", color: "var(--cream-muted)" }}>
-          6 agentes · streaming en vivo · DeepSeek v4 flash vía OpenRouter · gratis, sin registro
+          6 agentes · DeepSeek v4 flash vía OpenRouter · gratis, sin registro
         </span>
       </div>
 
@@ -116,13 +86,13 @@ export default function EngineConsole() {
         <div style={{ marginTop: 16 }} aria-live="polite">
           {AGENTS.map(([agent, doing], i) => {
             const done = phase.done[i];
-            const active = phase.status === "running" && phase.active === i && !done;
+            const active = phase.status === "running" && phase.active <= i && !done;
             return (
               <div key={agent} className={`step-line ${done ? "done" : active ? "active" : ""}`}>
                 <span className="tick">{done ? "✓" : active ? <span className="spinner" /> : "·"}</span>
                 <span style={{ minWidth: 100, fontWeight: 600 }}>{agent}</span>
-                <span style={{ fontSize: "var(--fs-115)" }}>{doing}</span>
-                {timings[i] != null && <span style={{ marginLeft: "auto", fontSize: "var(--fs-11)", color: "rgba(255,255,255,0.5)" }}>{timings[i]}ms</span>}
+                <span style={{ fontSize: "var(--fs-115)" }}>{done ? "listo" : doing}</span>
+                {timings[i] != null && <span style={{ marginLeft: "auto", fontSize: "var(--fs-11)", color: "rgba(255,255,255,0.5)" }}>{timings[i]}s</span>}
               </div>
             );
           })}
