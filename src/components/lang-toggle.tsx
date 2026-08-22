@@ -1,0 +1,36 @@
+"use client";
+import { useEffect, useState } from "react";
+
+export default function LangToggle({ dark = false }: { dark?: boolean }) {
+  const [lang, setLang] = useState<"es" | "en">("es");
+  useEffect(() => {
+    const saved = localStorage.getItem("traza-lang") as "es" | "en" | null;
+    if (saved) {
+      setLang(saved);
+      document.documentElement.lang = saved;
+    }
+  }, []);
+  const set = (l: "es" | "en") => {
+    setLang(l);
+    document.documentElement.lang = l;
+    localStorage.setItem("traza-lang", l);
+  };
+  return (
+    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+      {(["es", "en"] as const).map((l) => (
+        <button
+          key={l}
+          onClick={() => set(l)}
+          aria-pressed={lang === l}
+          style={{
+            font: "inherit", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase",
+            padding: "6px 12px", borderRadius: 999, cursor: "pointer",
+            background: lang === l ? "var(--ink)" : "transparent",
+            color: lang === l ? "var(--paper)" : dark ? "var(--cream-muted)" : "var(--muted)",
+            border: `1px solid ${dark ? "rgba(255,255,255,0.22)" : "var(--line)"}`,
+          }}
+        >{l}</button>
+      ))}
+    </div>
+  );
+}
