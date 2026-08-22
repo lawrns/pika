@@ -21,8 +21,27 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const db = supabaseAdmin();
 
-  const { data: quote } = await db.from("quotes").select("*").eq("id", id).single();
-  if (!quote) notFound();
+  const { data: quote, error: qErr } = await db.from("quotes").select("*").eq("id", id).single();
+  const dbDown = qErr && (qErr.message.includes("fetch failed") || qErr.message.includes("ECONNREFUSED") || qErr.code === "");
+  if (!quote) {
+    if (dbDown) {
+      return (
+        <main className="wrap-tight" style={{ padding: "90px 0", textAlign: "center" }}>
+          <div className="kicker">TRAZA</div>
+          <h1 className="serif" style={{ fontSize: "var(--fs-2xl)", margin: "12px 0 10px" }}>
+            <span className="es">Cotizaciones en mantenimiento.</span>
+            <span className="en">Quotes are under maintenance.</span>
+          </h1>
+          <p className="lead" style={{ margin: "0 auto 22px" }}>
+            <span className="es">El grafo de decisiones se está sincronizando. El resto del sitio funciona — prueba el motor en vivo.</span>
+            <span className="en">The decision graph is syncing. The rest of the site works — try the live engine.</span>
+          </p>
+          <a href="/" className="btn lime"><span className="es">Ir al motor</span><span className="en">Go to the engine</span></a>
+        </main>
+      );
+    }
+    notFound();
+  }
 
   const { data: options } = await db
     .from("quote_options").select("*").eq("quote_id", id).order("rank", { ascending: true });

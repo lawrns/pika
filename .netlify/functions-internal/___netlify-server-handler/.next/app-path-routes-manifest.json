@@ -1,0 +1,17 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/agencias/page": "/agencias",
+  "/api/engine/route": "/api/engine",
+  "/api/engine/stream/route": "/api/engine/stream",
+  "/demo-paris/page": "/demo-paris",
+  "/favicon.ico/route": "/favicon.ico",
+  "/motor/page": "/motor",
+  "/ops/page": "/ops",
+  "/page": "/",
+  "/precios/page": "/precios",
+  "/producto/page": "/producto",
+  "/quote/[id]/page": "/quote/[id]",
+  "/robots.txt/route": "/robots.txt",
+  "/sitemap.xml/route": "/sitemap.xml"
+}
