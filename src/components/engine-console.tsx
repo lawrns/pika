@@ -36,22 +36,60 @@ export default function EngineConsole() {
     setTimings(AGENTS.map(() => null));
 
     try {
-      const res = await fetch("/api/engine", {
+      const res = await fetch("/api/engine/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.quoteId) throw new Error(data.error === "engine_failed" ? "El motor no respondió. Intenta de nuevo." : (data.error || `HTTP ${res.status}`));
+      if (!res.ok || !res.body) throw new Error(dataErr(res));
 
-      // optimistic: reveal all steps as done (engine is opaque to the client now)
-      setTimings(AGENTS.map((_, i) => i === 5 ? Math.round((data.ms ?? 0) / 1000) : null));
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      let quoteId: string | null = null;
+      const seen = new Set<string>();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line) continue;
+          let ev: Record<string, unknown>;
+          try { ev = JSON.parse(line); } catch { continue; }
+          if (ev.type === "agent" && typeof ev.agent === "string") {
+            const idx = AGENTS.findIndex(([a]) => a === ev.agent);
+            if (idx >= 0) {
+              setPhase((p) => {
+                const d = [...p.done]; d[idx] = true;
+                return { ...p, done: d, active: Math.min(idx + 1, AGENTS.length - 1) };
+              });
+              setTimings((t) => { const n = [...t]; n[idx] = ev.ms as number; return n; });
+            } else if (!seen.has(ev.agent)) {
+              seen.add(ev.agent);
+            }
+          } else if (ev.type === "done") {
+            quoteId = ev.quoteId as string;
+          } else if (ev.type === "error") {
+            throw new Error(String(ev.error));
+          }
+        }
+      }
+
+      if (!quoteId) throw new Error("El motor no devolvió una cotización.");
       setPhase({ status: "idle", done: AGENTS.map(() => true), active: -1 });
-      setTimeout(() => router.push(`/quote/${data.quoteId}`), 500);
+      setTimeout(() => router.push(`/quote/${quoteId}`), 600);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
       setPhase({ status: "error", done: AGENTS.map(() => false), active: -1 });
     }
+  }
+
+  function dataErr(res: Response): string {
+    return res.status >= 500 ? "El motor no respondió. Intenta de nuevo." : `HTTP ${res.status}`;
   }
 
   return (
@@ -92,7 +130,7 @@ export default function EngineConsole() {
                 <span className="tick">{done ? "✓" : active ? <span className="spinner" /> : "·"}</span>
                 <span style={{ minWidth: 100, fontWeight: 600 }}>{agent}</span>
                 <span style={{ fontSize: "var(--fs-115)" }}>{done ? "listo" : doing}</span>
-                {timings[i] != null && <span style={{ marginLeft: "auto", fontSize: "var(--fs-11)", color: "rgba(255,255,255,0.5)" }}>{timings[i]}s</span>}
+                {timings[i] != null && <span style={{ marginLeft: "auto", fontSize: "var(--fs-11)", color: "rgba(255,255,255,0.5)" }}>{timings[i]}ms</span>}
               </div>
             );
           })}

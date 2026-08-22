@@ -38,13 +38,14 @@ export type EngineResult = {
  *  can't blow the whole function's wall-clock budget. */
 async function step<T>(
   name: string, action: string, system: string, payload: Record<string, unknown>,
-  traces: Trace[], timeoutMs: number
+  traces: Trace[], timeoutMs: number, onTrace?: (t: Trace) => void
 ): Promise<{ ok: true; result: T } | { ok: false; fallback: T }> {
+  const pushTrace = (t: Trace) => { traces.push(t); onTrace?.(t); };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`${name} timed out`)), timeoutMs); });
   try {
     const { result, trace } = await Promise.race([
-      runAgent<T>(name, action, system, payload, (t) => traces.push(t)),
+      runAgent<T>(name, action, system, payload, pushTrace),
       timeout,
     ]);
     return { ok: true, result };
@@ -61,7 +62,8 @@ function val<T>(r: { ok: true; result: T } | { ok: false; fallback: T }): T {
 }
 
 
-export async function runEngine(message: string): Promise<EngineResult> {
+export async function runEngine(message: string, onTrace?: (t: Trace) => void): Promise<EngineResult> {
+
   const traces: Trace[] = [];
   const db = supabaseAdmin();
   const AGENT_TIMEOUT = 30000; // 30s per agent; total stays under the sync window
@@ -86,11 +88,11 @@ Año actual: 2026. Si falta el año usa el próximo año lógico. Si falta un ca
       `Eres el agente de rutas de TRAZA para México. Dado origen y destino, evalúa aeropuertos candidatos (p.ej. CUU/CJS/ELP/MTY/MEX) y reglas de tránsito (ESTA para EUA, Schengen 90 días).
 Devuelve JSON: {"candidates":[{"iata":"...","verdict":"prefer|reject","reason":"..."}],"chosen_origin":"...","chosen_dest":"...","visa_notes":["..."],"confidence":0-1}.
 Rechaza rutas que requieran tránsito en EUA salvo que el usuario lo pida.`,
-      { brief }, traces, AGENT_TIMEOUT),
+      { brief }, traces, AGENT_TIMEOUT, onTrace),
     step<Record<string, unknown>>("lodging", "long_stay",
       `Eres el agente de alojamiento de TRAZA. Dado destino y noches, aplica la inversión de larga estancia: compara hotel 3-4★ por noche vs estudio amueblado/aparthotel por mes. Para estancias >21 noches el piso casi siempre gana.
 Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"monthly_eur":[low,high],"providers":["..."],"districts":["..."]},"verdict":"...","confidence":0-1}.`,
-      { destination: brief.destination, nights }, traces, AGENT_TIMEOUT),
+      { destination: brief.destination, nights }, traces, AGENT_TIMEOUT, onTrace),
   ]);
   const route = val(routeRes) ?? {};
   const stay = val(stayRes) ?? {};
@@ -99,7 +101,7 @@ Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"mo
   const airRes = await step<Record<string, unknown>>("airfare", "structure_and_band",
     `Eres el agente de tarifas de TRAZA. Con la ruta elegida propone 2-3 estructuras de vuelo (aerolínea, conexión, duración típica) y una banda de precio ida-y-vuelta por persona en USD realista para fechas con 1-13 meses de anticipación. Marca todo como "indicative".
 Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","return":"...","duration":"...","stops":int}],"band_usd_pp":[low,high],"fare_brand":"...","bags":"...","confidence":0-1}.`,
-    { brief, route }, traces, AGENT_TIMEOUT);
+    { brief, route }, traces, AGENT_TIMEOUT, onTrace);
   const air = val(airRes) ?? {};
 
   // 5 + 6 PARALLEL: landed (needs brief+air+stay) and risk (needs brief+route+air)
@@ -109,11 +111,11 @@ Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","ret
       `Eres el agente de costo total de TRAZA. Con tarifa banda por persona y estadía, calcula 3 paquetes (lowest/best_value/smoothest) con totales para TODOS los pasajeros en MXN, USD y EUR. Tipo de cambio: ${JSON.stringify(fx)}.
 Devuelve JSON: {"packages":[{"label":"lowest|best_value|smoothest","headline":"...","total_mxn":int,"total_usd":int,"total_eur":int,"caveats":["..."]}],"confidence":0-1}.
 Los totales deben ser aritmética consistente (2 pax por defecto). Caveats honestos: "no bloqueado", "depósito aparte", etc.`,
-      { brief, air, stay, fx }, traces, AGENT_TIMEOUT),
+      { brief, air, stay, fx }, traces, AGENT_TIMEOUT, onTrace),
     step<Record<string, unknown>>("risk", "transfer_and_docs",
       `Eres el agente de riesgo de TRAZA. Evalúa riesgo de conexión (MCT, misma-escala, separado), documentos (pasaporte vigencia, visa, ESTA), temporada y eventos.
 Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_notes":["..."],"confidence":0-1}.`,
-      { brief, route, air }, traces, AGENT_TIMEOUT),
+      { brief, route, air }, traces, AGENT_TIMEOUT, onTrace),
   ]);
   const landed = val(landedRes) ?? {};
   const risks = val(risksRes) ?? {};
