@@ -3,7 +3,11 @@ redirectsOrigin = "inline"
 
 [functions]
 
+[functions.engine-handler]
+max_duration = 60.0
+
 [functions."*"]
+node_bundler = "esbuild"
 
 [[plugins]]
 origin = "config"
