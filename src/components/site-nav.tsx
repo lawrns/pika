@@ -17,7 +17,7 @@ export default function SiteNav() {
           >
             ↗
           </span>
-          <span style={{ fontWeight: 900, letterSpacing: "-0.04em", fontSize: "var(--fs-180)" }}>TRAZA</span>
+          <span style={{ fontWeight: 800, letterSpacing: "-0.04em", fontSize: "var(--fs-180)" }}>TRAZA</span>
         </Link>
         <nav className="nav-links">
           <Link href="/agencias">Agencias</Link>
@@ -27,8 +27,20 @@ export default function SiteNav() {
           <Link href="/demo-paris">Demo</Link>
           <Link href="/ops" className="mono" style={{ fontSize: "var(--fs-115)" }}>Consola ↗</Link>
         </nav>
-        <LangToggle />
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <Link href="/#consola" className="btn lime sm nav-cta">
+            Cotiza gratis
+          </Link>
+          <LangToggle />
+        </div>
       </div>
+      <style>{`
+        @media (max-width: 720px) {
+          .nav-cta {
+            display: none !important;
+          }
+        }
+      `}</style>
     </header>
   );
 }

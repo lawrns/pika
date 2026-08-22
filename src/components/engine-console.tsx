@@ -99,7 +99,7 @@ export default function EngineConsole() {
       </div>
       <div style={{ display: "flex", gap: 12, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
         <button onClick={run} disabled={phase.status === "running"} className="btn lime">
-          {phase.status === "running" ? "Investigando…" : "Cotizar ↗"}
+          {phase.status === "running" ? "Investigando…" : "Cotiza tu viaje gratis"}
         </button>
         <span style={{ fontSize: "var(--fs-11)", color: "var(--cream-muted)" }}>
           6 agentes · streaming en vivo · DeepSeek v4 flash vía OpenRouter · gratis, sin registro
