@@ -66,7 +66,12 @@ function val<T>(r: { ok: true; result: T } | { ok: false; fallback: T }): T {
 }
 
 
-export async function runEngine(message: string, onTrace?: (t: Trace) => void, clientIp?: string): Promise<EngineResult> {
+export async function runEngine(
+  message: string,
+  onTrace?: (t: Trace) => void,
+  clientIp?: string,
+  onReady?: (quoteId: string) => void
+): Promise<EngineResult> {
 
   const traces: Trace[] = [];
   const db = supabaseAdmin();
@@ -264,6 +269,11 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
       ]);
     }
   }
+
+  // Quote + options are persisted: the /quote page is fully renderable from
+  // here on. Signal readiness NOW so the client can navigate even if the
+  // response stream later dies (Netlify cut) before the terminal event.
+  onReady?.(quote.id);
 
   for (const t of traces.slice(0, 40)) {
     await db.from("decision_traces").insert({

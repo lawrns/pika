@@ -52,8 +52,11 @@ export async function POST(req: Request) {
   let finished = false;
   const stream = new ReadableStream({
     async start(controller) {
+      let readyQuoteId: string | null = null;
       const send = (obj: unknown) => { if (!closed) controller.enqueue(enc.encode(JSON.stringify(obj) + "\n")); };
-      const keepalive = setInterval(() => { if (!finished) send({ type: "tick", t: Date.now() }); }, 6000);
+      const keepalive = setInterval(() => {
+        if (!finished) send(readyQuoteId ? { type: "tick", t: Date.now(), quoteId: readyQuoteId } : { type: "tick", t: Date.now() });
+      }, 6000);
       const end = (obj: unknown) => { if (finished) return; finished = true; clearInterval(keepalive); send(obj); send({ type: "eof" }); closed = true; try { controller.close(); } catch { /* done */ } };
       const t0 = Date.now();
 
@@ -63,7 +66,7 @@ export async function POST(req: Request) {
 
       const runP = (async () => {
         const onTrace = (t: Trace) => send({ type: "agent", agent: t.agent, ms: t.ms, confidence: t.confidence });
-        const res = await runEngine(message.trim(), onTrace, extractIp(req));
+        const res = await runEngine(message.trim(), onTrace, extractIp(req), (qid) => { readyQuoteId = qid; });
         if (res.noMatch) {
           end({ type: "no_match", reason: res.noMatch.reason, hint: res.noMatch.hint });
         } else {

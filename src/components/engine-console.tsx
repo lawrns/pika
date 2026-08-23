@@ -82,6 +82,7 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
+      let seenQuoteId: string | null = null;
       let terminal: Outcome = { kind: "timeout" }; // default if stream ends silently
       armWatchdog();
 
@@ -106,7 +107,10 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
               setTimings((t) => { const n = [...t]; n[idx] = ev.ms as number; return n; });
             }
           } else if (ev.type === "done") {
-            terminal = { kind: "success", quoteId: String(ev.quoteId ?? "") };
+            terminal = { kind: "success", quoteId: String(ev.quoteId ?? seenQuoteId ?? "") };
+          } else if (ev.type === "tick" && typeof ev.quoteId === "string" && ev.quoteId) {
+            // engine persisted the quote — remember it in case the stream dies
+            seenQuoteId = ev.quoteId;
           } else if (ev.type === "no_match") {
             terminal = { kind: "no_match", reason: String(ev.reason ?? ""), hint: (ev.hint as string) || undefined };
           } else if (ev.type === "blocked") {
@@ -124,6 +128,10 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
 
       if (terminal.kind === "success" && terminal.quoteId) {
         setTimeout(() => router.push(`/quote/${terminal.quoteId}`), 600);
+      } else if (terminal.kind === "timeout" && seenQuoteId) {
+        // Stream was cut after the quote was saved (gateway cut / cold lambda).
+        // The work is done — send the visitor to their quote instead of an error.
+        setTimeout(() => router.push(`/quote/${seenQuoteId}`), 400);
       } else {
         setOutcome(terminal);
       }
