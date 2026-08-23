@@ -1,6 +1,6 @@
 import { runEngine } from "@/lib/engine/run";
 import type { Trace } from "@/lib/engine/llm";
-import { checkAndRecordRun } from "@/lib/guardrail";
+import { checkAndRecordRun, extractIp } from "@/lib/guardrail";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     const enc0 = new TextEncoder();
     const blockedStream = new ReadableStream({
       start(c) {
-        c.enqueue(enc0.encode(JSON.stringify({ type: "blocked", reason: g.reason }) + "\n"));
+        c.enqueue(enc0.encode(JSON.stringify({ type: "blocked", reason: g.reason, ...(g.reason === "free_used" && g.lastQuoteId ? { quoteId: g.lastQuoteId } : {}) }) + "\n"));
         c.enqueue(enc0.encode(JSON.stringify({ type: "eof" }) + "\n"));
         c.close();
       },
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
 
       const runP = (async () => {
         const onTrace = (t: Trace) => send({ type: "agent", agent: t.agent, ms: t.ms, confidence: t.confidence });
-        const res = await runEngine(message.trim(), onTrace);
+        const res = await runEngine(message.trim(), onTrace, extractIp(req));
         if (res.noMatch) {
           end({ type: "no_match", reason: res.noMatch.reason, hint: res.noMatch.hint });
         } else {

@@ -66,7 +66,7 @@ function val<T>(r: { ok: true; result: T } | { ok: false; fallback: T }): T {
 }
 
 
-export async function runEngine(message: string, onTrace?: (t: Trace) => void): Promise<EngineResult> {
+export async function runEngine(message: string, onTrace?: (t: Trace) => void, clientIp?: string): Promise<EngineResult> {
 
   const traces: Trace[] = [];
   const db = supabaseAdmin();
@@ -165,6 +165,11 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
   };
   const { data: quote, error: qerr } = await db.from("quotes").insert(quoteRow).select("id").single();
   if (qerr || !quote) throw new Error(`quote insert: ${qerr?.message}`);
+  // Recovery anchor: if the response stream dies mid-run (Netlify gateway,
+  // cold Lambda), the blocked message can still hand the visitor their quote.
+  if (clientIp) {
+    await db.from("trip_grants").update({ last_quote_id: quote.id }).eq("ip", clientIp);
+  }
 
   const stayRaw = stay as {
     hotel?: { nightly_eur?: number[] };

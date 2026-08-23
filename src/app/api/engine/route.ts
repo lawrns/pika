@@ -1,5 +1,5 @@
 import { runEngine } from "@/lib/engine/run";
-import { checkAndRecordRun, guardrailResponse } from "@/lib/guardrail";
+import { checkAndRecordRun, extractIp, guardrailResponse } from "@/lib/guardrail";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (!g.ok) return guardrailResponse(g.reason);
   const t0 = Date.now();
   try {
-    const { quoteId } = await runEngine(message.trim());
+    const { quoteId } = await runEngine(message.trim(), undefined, extractIp(req));
     return Response.json({ quoteId, ms: Date.now() - t0 });
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e);

@@ -23,7 +23,7 @@ type Outcome =
   | { kind: "running" }
   | { kind: "success"; quoteId: string }
   | { kind: "no_match"; reason: string; hint?: string }
-  | { kind: "blocked"; reason: string }
+  | { kind: "blocked"; reason: string; quoteId?: string }
   | { kind: "timeout" }
   | { kind: "error"; msg: string };
 
@@ -110,7 +110,7 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
           } else if (ev.type === "no_match") {
             terminal = { kind: "no_match", reason: String(ev.reason ?? ""), hint: (ev.hint as string) || undefined };
           } else if (ev.type === "blocked") {
-            terminal = { kind: "blocked", reason: String(ev.reason ?? "") };
+            terminal = { kind: "blocked", reason: String(ev.reason ?? ""), quoteId: typeof ev.quoteId === "string" ? ev.quoteId : undefined };
           } else if (ev.type === "timeout") {
             terminal = { kind: "timeout" };
           } else if (ev.type === "error") {
@@ -229,6 +229,14 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
             <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>
               Demasiados intentos de código desde tu conexión. Espera una hora y vuelve a intentar.
             </p>
+          )}
+          {outcome.kind === "blocked" && outcome.quoteId && (
+            <div style={{ marginTop: 12 }}>
+              <a href={`/quote/${outcome.quoteId}`} className="btn lime sm">
+                <span className="es">Abrir la cotización que ya generamos</span>
+                <span className="en">Open the quote we already built</span> ←
+              </a>
+            </div>
           )}
           {humanWhatsapp && (
             <a href={`https://wa.me/${humanWhatsapp}?text=${encodeURIComponent("Hola, quiero un código de acceso PIKA para cotizar.")}`} target="_blank" rel="noopener noreferrer" className="btn ghost on-dark" style={{ marginTop: 12 }}>

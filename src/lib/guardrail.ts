@@ -49,7 +49,7 @@ function rateLimited(ip: string): boolean {
 export async function checkAndRecordRun(
   req: Request,
   rawCode?: string
-): Promise<GuardrailResult> {
+): Promise<GuardrailResult & { lastQuoteId?: string }> {
   const db = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE!,
@@ -85,11 +85,12 @@ export async function checkAndRecordRun(
   // ---- free path ----
   const { data: existing } = await db
     .from("trip_grants")
-    .select("free_used_at")
+    .select("free_used_at, last_quote_id")
     .eq("ip", ip)
     .maybeSingle();
   if (existing?.free_used_at) {
-    return { ok: false, reason: "free_used", freeUsedAt: existing.free_used_at };
+    const lastQuoteId = existing.last_quote_id ?? null;
+    return { ok: false, reason: "free_used", freeUsedAt: existing.free_used_at, lastQuoteId };
   }
   const { error } = await db.from("trip_grants").insert({
     ip,
