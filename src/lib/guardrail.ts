@@ -12,7 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 
 export type GuardrailResult =
   | { ok: true; free: boolean }
-  | { ok: false; reason: "free_used" | "invalid_code" | "code_exhausted"; freeUsedAt?: string };
+  | { ok: false; reason: "free_used" | "invalid_code" | "code_exhausted" | "rate_limited"; freeUsedAt?: string };
 
 const CODE_ATTEMPT_LIMIT = 10;
 const CODE_ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
@@ -21,9 +21,17 @@ const CODE_ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
 const codeAttempts = new Map<string, number[]>(); // ip -> timestamps
 
 export function extractIp(req: Request): string {
+  // Netlify sets x-nf-client-connection-ip at the edge — client cannot spoof it.
+  // A client CAN inject its own X-Forwarded-For; the edge APPENDS the real IP,
+  // so only the LAST XFF entry is trustworthy. Never trust the first.
+  const nf = req.headers.get("x-nf-client-connection-ip");
+  if (nf) return nf.trim();
   const xff = req.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
-  return req.headers.get("x-nf-client-connection-ip") || "unknown";
+  if (xff) {
+    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return "unknown";
 }
 
 function rateLimited(ip: string): boolean {
@@ -53,7 +61,7 @@ export async function checkAndRecordRun(
 
   // ---- code path ----
   if (code) {
-    if (rateLimited(ip)) return { ok: false, reason: "code_exhausted" };
+    if (rateLimited(ip)) return { ok: false, reason: "rate_limited" };
     const { data: row, error } = await db
       .from("access_codes")
       .select("id, max_ips, used_ips")

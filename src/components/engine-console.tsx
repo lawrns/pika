@@ -225,6 +225,11 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
               Este código llegó a su límite de conexiones. Pide uno nuevo a tu asesor.
             </p>
           )}
+          {outcome.reason === "rate_limited" && (
+            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>
+              Demasiados intentos de código desde tu conexión. Espera una hora y vuelve a intentar.
+            </p>
+          )}
           {humanWhatsapp && (
             <a href={`https://wa.me/${humanWhatsapp}?text=${encodeURIComponent("Hola, quiero un código de acceso PIKA para cotizar.")}`} target="_blank" rel="noopener noreferrer" className="btn ghost on-dark" style={{ marginTop: 12 }}>
               <span className="es">Pedir un código por WhatsApp</span><span className="en">Request a code on WhatsApp</span> ←
