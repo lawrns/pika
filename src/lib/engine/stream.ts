@@ -54,34 +54,34 @@ export async function* runEngineStream(
 
   const brief = await step<Brief>(
     "brief",
-    `Eres el agente de brief de TRAZA. Convierte un mensaje en JSON {"pax":int,"origin":"","destination":"","depart_date":"YYYY-MM-DD","return_date":"YYYY-MM-DD","trip_type":"leisure|family|business","constraints":[],"confidence":0-1}. Año actual 2026.`,
+    `Eres el agente de brief de PIKA. Convierte un mensaje en JSON {"pax":int,"origin":"","destination":"","depart_date":"YYYY-MM-DD","return_date":"YYYY-MM-DD","trip_type":"leisure|family|business","constraints":[],"confidence":0-1}. Año actual 2026.`,
     { message }
   );
   const route = await step<Record<string, unknown>>(
     "route",
-    `Agente de rutas TRAZA. Evalúa aeropuertos candidatos y tránsito. Devuelve {"candidates":[{"iata":"","verdict":"prefer|reject","reason":""}],"chosen_origin":"","chosen_dest":"","visa_notes":[],"confidence":0-1}. Rechaza tránsito EUA salvo pedido explícito.`,
+    `Agente de rutas PIKA. Evalúa aeropuertos candidatos y tránsito. Devuelve {"candidates":[{"iata":"","verdict":"prefer|reject","reason":""}],"chosen_origin":"","chosen_dest":"","visa_notes":[],"confidence":0-1}. Rechaza tránsito EUA salvo pedido explícito.`,
     { brief }
   );
   const air = await step<Record<string, unknown>>(
     "airfare",
-    `Agente de tarifas TRAZA. Devuelve {"structures":[{"carrier":"","via":"","outbound":"","return":"","duration":"","stops":int}],"band_usd_pp":[low,high],"fare_brand":"","bags":"","confidence":0-1}.`,
+    `Agente de tarifas PIKA. Devuelve {"structures":[{"carrier":"","via":"","outbound":"","return":"","duration":"","stops":int}],"band_usd_pp":[low,high],"fare_brand":"","bags":"","confidence":0-1}.`,
     { brief, route }
   );
   const nights = Math.max(0, Math.round((new Date(brief.return_date).getTime() - new Date(brief.depart_date).getTime()) / 86400000));
   const stay = await step<Record<string, unknown>>(
     "lodging",
-    `Agente de alojamiento TRAZA. Larga estancia: hotel vs piso amueblado. Devuelve {"nights":int,"hotel":{"nightly_eur":[l,h]},"apartment":{"monthly_eur":[l,h],"providers":[""],"districts":[""]},"verdict":"","confidence":0-1}.`,
+    `Agente de alojamiento PIKA. Larga estancia: hotel vs piso amueblado. Devuelve {"nights":int,"hotel":{"nightly_eur":[l,h]},"apartment":{"monthly_eur":[l,h],"providers":[""],"districts":[""]},"verdict":"","confidence":0-1}.`,
     { destination: brief.destination, nights }
   );
   const fx = { usd_mxn: 16.96, eur_mxn: 19.81 };
   const landed = await step<Record<string, unknown>>(
     "landed_cost",
-    `Agente de costo total TRAZA. 3 paquetes (lowest/best_value/smoothest) totales para todos los pax en MXN/USD/EUR con FX ${JSON.stringify(fx)}. Devuelve {"packages":[{"label":"","headline":"","total_mxn":int,"total_usd":int,"total_eur":int,"caveats":[]}],"confidence":0-1}.`,
+    `Agente de costo total PIKA. 3 paquetes (lowest/best_value/smoothest) totales para todos los pax en MXN/USD/EUR con FX ${JSON.stringify(fx)}. Devuelve {"packages":[{"label":"","headline":"","total_mxn":int,"total_usd":int,"total_eur":int,"caveats":[]}],"confidence":0-1}.`,
     { brief, air, stay, fx }
   );
   const risks = await step<Record<string, unknown>>(
     "risk",
-    `Agente de riesgo TRAZA. Devuelve {"transfer_risk":"low|medium|high","doc_checks":[""],"season_notes":[""],"confidence":0-1}.`,
+    `Agente de riesgo PIKA. Devuelve {"transfer_risk":"low|medium|high","doc_checks":[""],"season_notes":[""],"confidence":0-1}.`,
     { brief, route, air }
   );
 

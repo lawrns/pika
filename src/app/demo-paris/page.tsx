@@ -4,7 +4,7 @@ import { Hero, Band, Closing } from "@/components/page-shell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "TRAZA · Demo París — Chihuahua→París, 72 noches", description: "Caso real: rutas regionales, estancia larga y la inversión hotel→piso que una agencia nunca te diría." };
+export const metadata = { title: "PIKA · Demo París — Chihuahua→París, 72 noches", description: "Caso real: rutas regionales, estancia larga y la inversión hotel→piso que una agencia nunca te diría." };
 
 export default function DemoParis() {
   return (

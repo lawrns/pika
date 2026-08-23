@@ -25,12 +25,12 @@ export default function SiteFooter() {
           </div>
           <div className="footer-col">
             <span className="footer-title">Contacto</span>
-            <a href="mailto:hola@trazar.mx">hola@trazar.mx</a>
+            <a href="mailto:hola@pika.mx">hola@pika.mx</a>
             <a href="#">WhatsApp</a>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>TRAZA · Travel Intelligence Network</span>
+          <span>PIKA · Pica y Viaja</span>
           <span>
             Concepto estratégico · México · 2026 —{" "}
             <span className="es">cada precio con prueba</span>

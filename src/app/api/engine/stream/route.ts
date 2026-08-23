@@ -1,5 +1,6 @@
 import { runEngine } from "@/lib/engine/run";
 import type { Trace } from "@/lib/engine/llm";
+import { checkAndRecordRun } from "@/lib/guardrail";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -19,9 +20,31 @@ export const dynamic = "force-dynamic";
 const ENGINE_BUDGET_MS = 120000; // Netlify Pro sync now allows 300s; give the engine headroom
 
 export async function POST(req: Request) {
-  const { message } = await req.json().catch(() => ({ message: "" }));
-  if (!message || typeof message !== "string" || message.trim().length < 10) {
+  const body = await req.json().catch(() => ({}) as Record<string, unknown>);
+  const message = typeof body.message === "string" ? body.message : "";
+  if (!message || message.trim().length < 10) {
     return new Response(JSON.stringify({ error: "message too short" }), { status: 400 });
+  }
+  // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
+  // Denied BEFORE any LLM work (R5: never destroy started customer work).
+  // Stream shape: a blocked request is an explicit terminal NDJSON event so the
+  // console can render the unlock UX without breaking the streaming protocol.
+  const g = await checkAndRecordRun(
+    req,
+    typeof body.code === "string" ? body.code : undefined
+  );
+  if (!g.ok) {
+    const enc0 = new TextEncoder();
+    const blockedStream = new ReadableStream({
+      start(c) {
+        c.enqueue(enc0.encode(JSON.stringify({ type: "blocked", reason: g.reason }) + "\n"));
+        c.enqueue(enc0.encode(JSON.stringify({ type: "eof" }) + "\n"));
+        c.close();
+      },
+    });
+    return new Response(blockedStream, {
+      headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
 
   const enc = new TextEncoder();

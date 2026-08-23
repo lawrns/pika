@@ -2,7 +2,7 @@ import Image from "next/image";
 import { Hero, Band, Closing } from "@/components/page-shell";
 import { supabaseAdmin } from "@/lib/supabase";
 
-export const metadata = { title: "TRAZA para agencias de viajes", description: "El motor de cotización para tu agencia: WhatsApp + correo entran, dossier con tu marca sale. De horas a minutos." };
+export const metadata = { title: "PIKA para agencias de viajes", description: "El motor de cotización para tu agencia: WhatsApp + correo entran, dossier con tu marca sale. De horas a minutos." };
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +21,8 @@ export default async function Agencias() {
     <main>
       <Hero
         kicker="Para agencias de viajes"
-        title={<>Tu agencia vende <em>confianza.</em> TRAZA la fabrica.</>}
-        lead="Conecta WhatsApp y correo de tu agencia. TRAZA investiga, verifica y arma el dossier con tu marca. Tu asesor revisa, ajusta y envía. De horas a minutos, sin contratar más personal."
+        title={<>Tu agencia vende <em>confianza.</em> PIKA la fabrica.</>}
+        lead="Conecta WhatsApp y correo de tu agencia. PIKA investiga, verifica y arma el dossier con tu marca. Tu asesor revisa, ajusta y envía. De horas a minutos, sin contratar más personal."
         stats={[
           { value: String(quoteCount ?? 0), label: "cotizaciones en el grafo" },
           { value: String(traces?.length ?? 0), label: "pasos de agentes auditados" },
@@ -82,7 +82,7 @@ export default async function Agencias() {
             <a href="/ops" className="btn outline" style={{ marginTop: 18 }}>Abrir el tablero real ↗</a>
           </div>
           <figure className="proof-frame reveal" data-d="120" style={{ margin: 0 }}>
-            <Image src="/img/airport.webp" alt="Tablero TRAZA para agencias" width={720} height={420} style={{ width: "100%", height: "auto", opacity: 0.94 }} />
+            <Image src="/img/airport.webp" alt="Tablero PIKA para agencias" width={720} height={420} style={{ width: "100%", height: "auto", opacity: 0.94 }} />
             <span className="cap">Consola en vivo</span>
           </figure>
         </div>

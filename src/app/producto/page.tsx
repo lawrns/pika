@@ -3,7 +3,7 @@ import { Hero, Band, Closing } from "@/components/page-shell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "TRAZA · Producto", description: "Dossier móvil con evidencia, costo total, reglas claras y monitoreo 24/7. La cotización que puedes auditar." };
+export const metadata = { title: "PIKA · Producto", description: "Dossier móvil con evidencia, costo total, reglas claras y monitoreo 24/7. La cotización que puedes auditar." };
 
 const FEATURES: { n: string; unit?: string; title: string; body: string }[] = [
   { n: "03", title: "Tres opciones, un criterio", body: "Menor costo aceptable, mejor valor y viaje más fluido. Cada una con el mismo desglose, comparables de un vistazo." },
@@ -34,7 +34,7 @@ export default function Producto() {
         <div className="bento">
           <div className="span-8 reveal">
             <figure className="proof-frame" style={{ margin: 0 }}>
-              <Image src="/img/studio.webp" alt="Dossier móvil de TRAZA" width={1024} height={640} style={{ width: "100%", height: "auto" }} />
+              <Image src="/img/studio.webp" alt="Dossier móvil de PIKA" width={1024} height={640} style={{ width: "100%", height: "auto" }} />
               <span className="cap">Cotización · 3 opciones · evidencia</span>
             </figure>
           </div>
@@ -78,7 +78,7 @@ export default function Producto() {
             <div className="kicker on-dark">La estadía larga</div>
             <h2 className="h2 serif" style={{ margin: "12px 0 10px", color: "var(--white)" }}>El hotel pierde por 3×.</h2>
             <p style={{ color: "var(--cream-muted)", fontSize: "var(--fs-140)", maxWidth: "42ch" }}>
-              Para más de 21 noches, TRAZA invierte el análisis: compara el hotel por noche contra un estudio amueblado por mes. Casi siempre gana el piso.
+              Para más de 21 noches, PIKA invierte el análisis: compara el hotel por noche contra un estudio amueblado por mes. Casi siempre gana el piso.
             </p>
           </div>
           <div className="span-7 reveal" data-d="80">

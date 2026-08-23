@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PricingTable from "@/components/pricing-table";
 
-export const metadata: Metadata = { title: "TRAZA · Precios para agencias" };
+export const metadata: Metadata = { title: "PIKA · Precios para agencias" };
 
 const faqs = [
   {
     qEs: '¿Qué significa que un precio sea "indicativo"?',
     qEn: 'What does it mean for a price to be "indicative"?',
-    aEs: 'Un precio indicativo es una estimación fundamentada en fuentes reales y condiciones actuales de ruta antes de la confirmación final de compra. No constituye un bloqueo de inventario ni un boleto emitido, sino una referencia transparente con respaldo verificable. Cada cifra en TRAZA incluye su nivel de evidencia para que tu asesor conozca la firmeza de la tarifa antes de reservar.',
-    aEn: 'An indicative price is an evidence-backed estimate researched from real sources and current route conditions prior to final booking checkout. It is not an inventory hold or issued ticket, but a transparent benchmark with verifiable proof. Every figure in TRAZA displays its evidence level so your advisor knows the fare\'s reliability before booking.',
+    aEs: 'Un precio indicativo es una estimación fundamentada en fuentes reales y condiciones actuales de ruta antes de la confirmación final de compra. No constituye un bloqueo de inventario ni un boleto emitido, sino una referencia transparente con respaldo verificable. Cada cifra en PIKA incluye su nivel de evidencia para que tu asesor conozca la firmeza de la tarifa antes de reservar.',
+    aEn: 'An indicative price is an evidence-backed estimate researched from real sources and current route conditions prior to final booking checkout. It is not an inventory hold or issued ticket, but a transparent benchmark with verifiable proof. Every figure in PIKA displays its evidence level so your advisor knows the fare\'s reliability before booking.',
   },
   {
     qEs: '¿Qué pasa si el precio cambia después de mi cotización?',
@@ -54,9 +54,9 @@ export default function Precios() {
             <span className="en">The engine that quotes like your best advisor. <em>Always awake.</em></span>
           </h1>
           <p className="lead" style={{ margin: "0 auto", color: "var(--cream-muted)" }}>
-            <span className="es">TRAZA es la infraestructura de cotización para agencias de viajes mexicanas:
+            <span className="es">PIKA es la infraestructura de cotización para agencias de viajes mexicanas:
             seis agentes investigan, verifican y arman el dossier de tu cliente en minutos.
-            Tú vendes y cierras. Precio transparente, margen transparente.</span><span className="en">TRAZA is the quoting infrastructure for Mexican travel agencies:
+            Tú vendes y cierras. Precio transparente, margen transparente.</span><span className="en">PIKA is the quoting infrastructure for Mexican travel agencies:
             six agents research, verify and build your client&apos;s dossier in minutes.
             You sell and close. Transparent price, transparent margin.</span>
           </p>

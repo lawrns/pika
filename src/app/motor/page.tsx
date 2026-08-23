@@ -3,7 +3,7 @@ import { Hero, Band, Closing } from "@/components/page-shell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "TRAZA · El motor — seis agentes, una decisión", description: "Pipeline de seis agentes sobre DeepSeek: brief, rutas, tarifas, estadía larga, costo total y riesgo. Cada paso auditado." };
+export const metadata = { title: "PIKA · El motor — seis agentes, una decisión", description: "Pipeline de seis agentes sobre DeepSeek: brief, rutas, tarifas, estadía larga, costo total y riesgo. Cada paso auditado." };
 
 const AGENTS: { n: string; name: string; body: string }[] = [
   { n: "01", name: "Brief", body: "Convierte tu mensaje en restricciones estructuradas: pax, fechas, presupuesto, equipaje, flexibilidad." },

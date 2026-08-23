@@ -11,10 +11,15 @@ export default async function Ops() {
   const { data: traces } = await db
     .from("decision_traces").select("quote_id, agent, action, confidence, created_at")
     .order("created_at", { ascending: false }).limit(12);
+  const { data: codes } = await db
+    .from("access_codes").select("code, label, active, max_ips, used_ips, last_used_at")
+    .order("created_at", { ascending: true });
+  const { count: grants } = await db
+    .from("trip_grants").select("*", { count: "exact", head: true });
 
   return (
     <main className="wrap" style={{ padding: "40px 0 80px" }}>
-      <div className="kicker">TRAZA · <span className="es">Consola de asesores</span><span className="en">Advisor console</span></div>
+      <div className="kicker">PIKA · <span className="es">Consola de asesores</span><span className="en">Advisor console</span></div>
       <h1 className="serif" style={{ fontSize: "clamp(26px,4vw,40px)", margin: "8px 0 24px", fontWeight: 600, letterSpacing: "-0.02em" }}>
         <span className="es">Cola de cotizaciones</span><span className="en">Quotation queue</span>
       </h1>
@@ -53,6 +58,40 @@ export default async function Ops() {
           </div>
         ))}
         {!traces?.length && <div style={{ color: "var(--muted)" }}>—</div>}
+      </div>
+
+      <h2 className="serif" style={{ fontSize: "var(--fs-220)", margin: "34px 0 12px", fontWeight: 600 }}>
+        <span className="es">Códigos de acceso</span><span className="en">Access codes</span>
+      </h2>
+      <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: "var(--fs-120)" }}>
+        <span className="es">
+          {grants ?? 0} conexiones usaron su viaje gratis. Códigos activos para clientes de agencias (desbloquean cotizaciones ilimitadas):
+        </span>
+        <span className="en">
+          {grants ?? 0} connections used their free trip. Active codes for agency clients (unlock unlimited quotes):
+        </span>
+      </p>
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+        <table className="money">
+          <thead><tr>
+            <th><span className="es">Código</span><span className="en">Code</span></th><th><span className="es">Cliente</span><span className="en">Client</span></th>
+            <th>Estado</th><th>Conexiones</th><th><span className="es">Último uso</span><span className="en">Last used</span></th>
+          </tr></thead>
+          <tbody>
+            {(codes ?? []).map((c) => (
+              <tr key={c.code}>
+                <td className="mono" style={{ fontSize: "var(--fs-120)", fontWeight: 600 }}>{c.code}</td>
+                <td>{c.label ?? "—"}</td>
+                <td>{c.active
+                  ? <span className="pill mono" style={{ fontSize: "var(--fs-100)" }}><span className="dot" />activa</span>
+                  : <span style={{ color: "var(--muted)" }}>inactiva</span>}</td>
+                <td className="mono" style={{ fontSize: "var(--fs-120)" }}>{(c.used_ips ?? []).length} / {c.max_ips}</td>
+                <td className="mono" style={{ fontSize: "var(--fs-110)" }}>{c.last_used_at ? new Date(c.last_used_at).toISOString().slice(0, 16).replace("T", " ") : "—"}</td>
+              </tr>
+            ))}
+            {!codes?.length && <tr><td colSpan={5} style={{ color: "var(--muted)" }}>Sin códigos.</td></tr>}
+          </tbody>
+        </table>
       </div>
     </main>
   );

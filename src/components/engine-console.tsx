@@ -23,6 +23,7 @@ type Outcome =
   | { kind: "running" }
   | { kind: "success"; quoteId: string }
   | { kind: "no_match"; reason: string; hint?: string }
+  | { kind: "blocked"; reason: string }
   | { kind: "timeout" }
   | { kind: "error"; msg: string };
 
@@ -46,6 +47,8 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
   const [phase, setPhase] = useState<Phase>({ status: "idle", done: AGENTS.map(() => false), active: -1 });
   const [timings, setTimings] = useState<(number | null)[]>(AGENTS.map(() => null));
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
+  const [code, setCode] = useState("");
+  const [codeErr, setCodeErr] = useState<string | null>(null);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
 
@@ -60,7 +63,7 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
 
   useEffect(() => () => endWatchdog(), []);
 
-  async function run(text?: string) {
+  async function run(text?: string, withCode?: string) {
     const msg = (text ?? message).trim();
     if (msg.length < 10) { setOutcome({ kind: "error", msg: "Cuéntame un poco más del viaje (ciudad, fechas, cuántos viajan)." }); return; }
     setOutcome({ kind: "running" });
@@ -72,7 +75,7 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
       const res = await fetch("/api/engine/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: msg }),
+        body: JSON.stringify(withCode ? { message: msg, code: withCode } : { message: msg }),
       });
       if (!res.ok || !res.body) throw new Error(res.status >= 500 ? "engine_down" : `HTTP ${res.status}`);
 
@@ -106,6 +109,8 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
             terminal = { kind: "success", quoteId: String(ev.quoteId ?? "") };
           } else if (ev.type === "no_match") {
             terminal = { kind: "no_match", reason: String(ev.reason ?? ""), hint: (ev.hint as string) || undefined };
+          } else if (ev.type === "blocked") {
+            terminal = { kind: "blocked", reason: String(ev.reason ?? "") };
           } else if (ev.type === "timeout") {
             terminal = { kind: "timeout" };
           } else if (ev.type === "error") {
@@ -168,9 +173,65 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
           {running ? "Investigando…" : outcome.kind === "timeout" || outcome.kind === "error" || outcome.kind === "no_match" ? "Reintentar" : "Cotiza tu viaje gratis"}
         </button>
         <span style={{ fontSize: "var(--fs-11)", color: "var(--cream-muted)" }}>
-          6 agentes · DeepSeek v4 flash vía OpenRouter · gratis, sin registro
+          6 agentes · DeepSeek v4 flash vía OpenRouter · 1 cotización gratis por conexión
         </span>
       </div>
+
+      {outcome.kind === "blocked" && (
+        <div role="status" style={{ marginTop: 16, padding: 16, borderRadius: 12, background: "rgba(79,117,255,.1)", border: "1px solid rgba(79,117,255,.35)" }}>
+          <div style={{ fontWeight: 700, color: "var(--white)", marginBottom: 6, fontFamily: "var(--font-fraunces), serif", fontSize: 15 }}>
+            <span className="es">Tu viaje gratis ya voló ✈️</span>
+            <span className="en">Your free trip already flew ✈️</span>
+          </div>
+          <p style={{ margin: "0 0 12px", fontSize: 13.5, color: "rgba(255,255,255,.82)" }}>
+            <span className="es">
+              Incluye una cotización gratis por conexión. Si ya la usaste y vienes de una agencia
+              o plan PIKA, desbloquea cotizaciones ilimitadas con tu código de acceso.
+            </span>
+            <span className="en">
+              One free quote per connection. Already used it? Agencies and PIKA plans unlock
+              unlimited quotes with an access code.
+            </span>
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              value={code}
+              onChange={(e) => { setCode(e.target.value); setCodeErr(null); }}
+              placeholder="PIKA-XXXX-XXXX"
+              aria-label="Código de acceso"
+              disabled={running}
+              style={{
+                padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.25)",
+                background: "rgba(255,255,255,.06)", color: "var(--white)",
+                fontFamily: "var(--font-mono), monospace", fontSize: 13, minWidth: 190,
+              }}
+            />
+            <button
+              className="btn lime sm"
+              disabled={running || code.trim().length < 4}
+              onClick={() => run(undefined, code.trim())}
+            >
+              Desbloquear
+            </button>
+          </div>
+          {codeErr && <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>{codeErr}</p>}
+          {outcome.reason === "invalid_code" && (
+            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>
+              Ese código no es válido o ya no está activo. Verifica con tu asesor.
+            </p>
+          )}
+          {outcome.reason === "code_exhausted" && (
+            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>
+              Este código llegó a su límite de conexiones. Pide uno nuevo a tu asesor.
+            </p>
+          )}
+          {humanWhatsapp && (
+            <a href={`https://wa.me/${humanWhatsapp}?text=${encodeURIComponent("Hola, quiero un código de acceso PIKA para cotizar.")}`} target="_blank" rel="noopener noreferrer" className="btn ghost on-dark" style={{ marginTop: 12 }}>
+              <span className="es">Pedir un código por WhatsApp</span><span className="en">Request a code on WhatsApp</span> ←
+            </a>
+          )}
+        </div>
+      )}
 
       {outcome.kind === "no_match" && (
         <div role="status" style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "rgba(79,117,255,.1)", border: "1px solid rgba(79,117,255,.35)" }}>

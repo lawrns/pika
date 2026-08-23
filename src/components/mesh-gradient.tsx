@@ -1,13 +1,13 @@
 "use client";
 import React, { useEffect, useRef } from "react";
 
-/* Adapted from 21st.dev "Mesh Gradient Shader" (nlace-com) — recolored to TRAZA palette */
+/* Adapted from 21st.dev "Mesh Gradient Shader" (nlace-com) — recolored to PIKA palette */
 const VERT = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }";
 
 const FRAG = [
   "precision highp float;",
   "uniform vec2 u_res; uniform float u_time; uniform float u_speed; uniform float u_intensity; uniform float u_grain;",
-  // TRAZA: deep night navy, electric blue, orange, lime
+  // PIKA: deep night navy, electric blue, orange, lime
   "const vec3 C_DEEP    = vec3(0.063,0.098,0.153);",
   "const vec3 C_BLUE    = vec3(0.090,0.263,0.843);",
   "const vec3 C_ORANGE  = vec3(1.000,0.361,0.208);",

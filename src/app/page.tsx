@@ -19,7 +19,7 @@ export default function Home() {
         </div>
         <div className="wrap" style={{ position: "relative", zIndex: 2, padding: "92px 0 72px", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 44, alignItems: "center" }}>
           <div>
-            <div className="kicker on-dark">Travel Intelligence Network · México</div>
+            <div className="kicker on-dark">PIKA · Pica y Viaja · México</div>
             <h1 className="display" style={{ margin: "18px 0 22px" }}>
               <span className="es">De un mensaje a un viaje <em>comprobado.</em></span>
               <span className="en">From a message to a <em>proven</em> trip.</span>
@@ -117,8 +117,8 @@ export default function Home() {
                 <span className="en">The opportunity</span>
               </div>
               <h2 className="h2 reveal" data-d="60" style={{ margin: "10px 0 0" }}>
-                <span className="es">La agencia tradicional vende acceso. TRAZA vende certeza.</span>
-                <span className="en">Traditional agencies sell access. TRAZA sells certainty.</span>
+                <span className="es">La agencia tradicional vende acceso. PIKA vende certeza.</span>
+                <span className="en">Traditional agencies sell access. PIKA sells certainty.</span>
               </h2>
             </div>
             <p className="reveal" data-d="100" style={{ margin: 0, fontSize: "var(--fs-135)", color: "var(--muted)" }}>
@@ -321,13 +321,13 @@ export default function Home() {
               <span className="en">The engine behind your agency, not another competitor.</span>
             </h3>
             <p style={{ color: "var(--muted)", fontSize: "var(--fs-140)", margin: "0 0 16px" }}>
-              <span className="es">Conecta tu WhatsApp y correo. TRAZA investiga y arma el dossier con tu marca; tu asesor aprueba y envía. De horas a minutos, con margen transparente ×4 sobre costo.</span>
-              <span className="en">Connect your WhatsApp and email. TRAZA researches and builds the dossier with your brand; your advisor approves and sends. From hours to minutes, with transparent 4x margin over cost.</span>
+              <span className="es">Conecta tu WhatsApp y correo. PIKA investiga y arma el dossier con tu marca; tu asesor aprueba y envía. De horas a minutos, con margen transparente ×4 sobre costo.</span>
+              <span className="en">Connect your WhatsApp and email. PIKA researches and builds the dossier with your brand; your advisor approves and sends. From hours to minutes, with transparent 4x margin over cost.</span>
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <Link href="/agencias" className="btn ghost">
-                <span className="es">Ver TRAZA para agencias</span>
-                <span className="en">TRAZA for agencies</span>
+                <span className="es">Ver PIKA para agencias</span>
+                <span className="en">PIKA for agencies</span>
               </Link>
               <Link href="/precios" className="btn ghost">
                 <span className="es">Precios</span>
@@ -465,8 +465,8 @@ export default function Home() {
             <span className="en">The agency of the future will not have more options. It will have a better reason for every decision.</span>
           </blockquote>
           <small className="reveal" data-d="100" style={{ display: "block", marginTop: 22, fontSize: "var(--fs-115)", color: "rgba(255,255,255,0.75)" }}>
-            <span className="es">TRAZA · Nombre de trabajo sujeto a validación legal, lingüística, de marca y dominio.</span>
-            <span className="en">TRAZA · Working name subject to legal, linguistic, brand and domain validation.</span>
+            <span className="es">PIKA · Pica y Viaja.</span>
+            <span className="en">PIKA · Pica y Viaja.</span>
           </small>
         </div>
       </section>

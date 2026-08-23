@@ -22,7 +22,7 @@ async function orChat(messages: { role: string; content: string }[], jsonMode = 
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
           "HTTP-Referer": "http://127.0.0.1:3210",
-          "X-Title": "TRAZA",
+          "X-Title": "PIKA",
         },
         body: JSON.stringify({
           model: process.env.TRAZA_MODEL || "deepseek/deepseek-v4-flash",

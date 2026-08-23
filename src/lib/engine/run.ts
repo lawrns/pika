@@ -75,7 +75,7 @@ export async function runEngine(message: string, onTrace?: (t: Trace) => void): 
   // 1. brief — must succeed; it defines everything
   const briefRes = await step<Brief>(
     "brief", "parse_message",
-    `Eres el agente de brief de TRAZA. Convierte un mensaje de WhatsApp en un brief estructurado de viaje.
+    `Eres el agente de brief de PIKA. Convierte un mensaje de WhatsApp en un brief estructurado de viaje.
 Devuelve JSON: {"pax":int,"origin":"IATA o ciudad","destination":"IATA o ciudad","depart_date":"YYYY-MM-DD","return_date":"YYYY-MM-DD","trip_type":"leisure|family|business","constraints":["..."],"confidence":0-1}.
 Año actual: 2026. Si falta el año usa el próximo año lógico. Si falta un campo, infiere el más razonable y agrégalo a constraints como "asumido: X".`,
     { message }, traces, AGENT_TIMEOUT
@@ -89,12 +89,12 @@ Año actual: 2026. Si falta el año usa el próximo año lógico. Si falta un ca
   // 2 + 4 PARALLEL: route (needs brief) and lodging (needs brief only)
   const [routeRes, stayRes] = await Promise.all([
     step<Record<string, unknown>>("route", "airports_and_transit",
-      `Eres el agente de rutas de TRAZA para México. Dado origen y destino, evalúa aeropuertos candidatos (p.ej. CUU/CJS/ELP/MTY/MEX) y reglas de tránsito (ESTA para EUA, Schengen 90 días).
+      `Eres el agente de rutas de PIKA para México. Dado origen y destino, evalúa aeropuertos candidatos (p.ej. CUU/CJS/ELP/MTY/MEX) y reglas de tránsito (ESTA para EUA, Schengen 90 días).
 Devuelve JSON: {"candidates":[{"iata":"...","verdict":"prefer|reject","reason":"..."}],"chosen_origin":"...","chosen_dest":"...","visa_notes":["..."],"confidence":0-1}.
 Rechaza rutas que requieran tránsito en EUA salvo que el usuario lo pida.`,
       { brief }, traces, AGENT_TIMEOUT, onTrace),
     step<Record<string, unknown>>("lodging", "long_stay",
-      `Eres el agente de alojamiento de TRAZA. Dado destino y noches, aplica la inversión de larga estancia: compara hotel 3-4★ por noche vs estudio amueblado/aparthotel por mes. Para estancias >21 noches el piso casi siempre gana.
+      `Eres el agente de alojamiento de PIKA. Dado destino y noches, aplica la inversión de larga estancia: compara hotel 3-4★ por noche vs estudio amueblado/aparthotel por mes. Para estancias >21 noches el piso casi siempre gana.
 Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"monthly_eur":[low,high],"providers":["..."],"districts":["..."]},"verdict":"...","confidence":0-1}.`,
       { destination: brief.destination, nights }, traces, AGENT_TIMEOUT, onTrace),
   ]);
@@ -103,7 +103,7 @@ Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"mo
 
   // 3. airfare — needs brief + route
   const airRes = await step<Record<string, unknown>>("airfare", "structure_and_band",
-    `Eres el agente de tarifas de TRAZA. Con la ruta elegida propone 2-3 estructuras de vuelo (aerolínea, conexión, duración típica) y una banda de precio ida-y-vuelta por persona en USD realista para fechas con 1-13 meses de anticipación. Marca todo como "indicative".
+    `Eres el agente de tarifas de PIKA. Con la ruta elegida propone 2-3 estructuras de vuelo (aerolínea, conexión, duración típica) y una banda de precio ida-y-vuelta por persona en USD realista para fechas con 1-13 meses de anticipación. Marca todo como "indicative".
 Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","return":"...","duration":"...","stops":int}],"band_usd_pp":[low,high],"fare_brand":"...","bags":"...","confidence":0-1}.`,
     { brief, route }, traces, AGENT_TIMEOUT, onTrace);
   const air = val(airRes) ?? {};
@@ -112,7 +112,7 @@ Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","ret
   const fx = { usd_mxn: 16.96, eur_mxn: 19.81, note: "bandera ago-2026, refrescar al emitir" };
   const [landedRes, risksRes] = await Promise.all([
     step<Record<string, unknown>>("landed_cost", "package_math",
-      `Eres el agente de costo total de TRAZA. Con tarifa banda por persona y estadía, calcula 3 paquetes (lowest/best_value/smoothest) con totales para TODOS los pasajeros en MXN, USD y EUR. Tipo de cambio: ${JSON.stringify(fx)}.
+      `Eres el agente de costo total de PIKA. Con tarifa banda por persona y estadía, calcula 3 paquetes (lowest/best_value/smoothest) con totales para TODOS los pasajeros en MXN, USD y EUR. Tipo de cambio: ${JSON.stringify(fx)}.
 Devuelve JSON: {"packages":[{"label":"lowest|best_value|smoothest","headline":"...","total_mxn":int,"total_usd":int,"total_eur":int,"caveats":["..."]}],"confidence":0-1}.
 Los totales deben ser aritmética consistente (2 pax por defecto). Caveats honestos: "no bloqueado", "depósito aparte", etc.`,
       {
@@ -127,7 +127,7 @@ Los totales deben ser aritmética consistente (2 pax por defecto). Caveats hones
         fx,
       }, traces, AGENT_TIMEOUT, onTrace),
     step<Record<string, unknown>>("risk", "transfer_and_docs",
-      `Eres el agente de riesgo de TRAZA. Evalúa riesgo de conexión (MCT, misma-escala, separado), documentos (pasaporte vigencia, visa, ESTA), temporada y eventos.
+      `Eres el agente de riesgo de PIKA. Evalúa riesgo de conexión (MCT, misma-escala, separado), documentos (pasaporte vigencia, visa, ESTA), temporada y eventos.
 Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_notes":["..."],"confidence":0-1}.`,
       { brief, route, air }, traces, AGENT_TIMEOUT, onTrace),
   ]);

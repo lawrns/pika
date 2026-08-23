@@ -25,7 +25,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
     if (dbDown) {
       return (
         <main className="wrap-tight" style={{ padding: "90px 0", textAlign: "center" }}>
-          <div className="kicker">TRAZA</div>
+          <div className="kicker">PIKA</div>
           <h1 className="serif" style={{ fontSize: "var(--fs-2xl)", margin: "12px 0 10px" }}>
             <span className="es">Cotizaciones en mantenimiento.</span>
             <span className="en">Quotes are under maintenance.</span>
@@ -50,7 +50,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   // White-label agency branding (SaS). Derive from quote.brief?.agency if present,
   // else fall back to the demo bureau. Exposed to clients as a customizable prop.
   const agency = {
-    name: String(quote.brief?.agency?.name ?? "Tu Agencia · TRAZA"),
+    name: String(quote.brief?.agency?.name ?? "Tu Agencia · PIKA"),
     initials: String(quote.brief?.agency?.initials ?? "TA"),
     logoUrl: quote.brief?.agency?.logoUrl as string | undefined,
     whatsapp: String(quote.brief?.agency?.whatsapp ?? "5216141234567"),
@@ -63,7 +63,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         <div className="wrap" style={{ padding: "34px 0 40px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
-              <div className="kicker on-dark">TRAZA · <span className="es">Cotización</span><span className="en">Quotation</span></div>
+              <div className="kicker on-dark">PIKA · <span className="es">Cotización</span><span className="en">Quotation</span></div>
               <h1 className="serif" style={{ fontSize: "clamp(30px,5vw,52px)", letterSpacing: "-0.02em", margin: "8px 0 6px", fontWeight: 600 }}>
                 {quote.title ?? `${quote.origin} → ${quote.destination}`}
               </h1>
@@ -137,7 +137,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           </ol>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", color: "var(--muted)", fontSize: "var(--fs-115)", marginTop: 18 }}>
-          <span>TRAZA · <span className="es">Documento para el cliente. No es confirmación de reserva.</span><span className="en">Client document. Not a booking confirmation.</span></span>
+          <span>PIKA · <span className="es">Documento para el cliente. No es confirmación de reserva.</span><span className="en">Client document. Not a booking confirmation.</span></span>
           <span className="mono">{quote.depart_date} → {quote.return_date}</span>
         </div>
       </section>

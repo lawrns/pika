@@ -17,7 +17,7 @@ export default function SiteNav() {
           >
             ↗
           </span>
-          <span style={{ fontWeight: 800, letterSpacing: "-0.04em", fontSize: "var(--fs-180)" }}>TRAZA</span>
+          <span style={{ fontWeight: 800, letterSpacing: "-0.04em", fontSize: "var(--fs-180)" }}>PIKA</span>
         </Link>
         <nav className="nav-links">
           <Link href="/agencias">Agencias</Link>

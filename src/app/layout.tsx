@@ -10,24 +10,24 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const plex = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://trazar.mx"),
+  metadataBase: new URL("https://pika.mx"),
   title: {
-    default: "TRAZA · De un mensaje a un viaje comprobado",
-    template: "%s · TRAZA",
+    default: "PIKA · Pica y Viaja",
+    template: "%s · PIKA",
   },
   description:
-    "Travel Intelligence Network. Agentes de IA que investigan, verifican y convierten viajes complejos en cotizaciones auditables en minutos.",
+    "Pica y Viaja: agentes de IA que investigan, verifican y convierten tu viaje en una cotización auditable en minutos.",
   openGraph: {
     type: "website",
     locale: "es_MX",
-    siteName: "TRAZA",
-    title: "TRAZA · De un mensaje a un viaje comprobado",
+    siteName: "PIKA",
+    title: "PIKA · Pica y Viaja",
     description: "Seis agentes investigan, verifican y convierten tu viaje en una cotización auditable en minutos.",
-    images: [{ url: "/img/paris-hero.webp", width: 1536, height: 1024, alt: "TRAZA — París al atardecer" }],
+    images: [{ url: "/img/paris-hero.webp", width: 1536, height: 1024, alt: "PIKA — París al atardecer" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "TRAZA · De un mensaje a un viaje comprobado",
+    title: "PIKA · Pica y Viaja",
     description: "Cotizaciones de viaje auditables en minutos. Travel Intelligence Network.",
     images: ["/img/paris-hero.webp"],
   },
