@@ -8,31 +8,57 @@ export type Trace = {
   ms: number;
 };
 
+const MAX_RETRIES = 1; // deepseek-v4-flash intermittently returns empty content; retry
+
 async function orChat(messages: { role: string; content: string }[], jsonMode = true): Promise<string> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new Error("OPENROUTER_API_KEY missing");
-  const res = await fetch(OR_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "http://127.0.0.1:3210",
-      "X-Title": "TRAZA",
-    },
-    body: JSON.stringify({
-      model: process.env.TRAZA_MODEL || "deepseek/deepseek-v4-flash",
-      messages,
-      temperature: 0.2,
-      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
-    }),
-  });
-  if (!res.ok) {
-    const t = await res.text();
-    throw new Error(`OpenRouter ${res.status}: ${t.slice(0, 300)}`);
+  let lastErr = "";
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const res = await fetch(OR_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "http://127.0.0.1:3210",
+          "X-Title": "TRAZA",
+        },
+        body: JSON.stringify({
+          model: process.env.TRAZA_MODEL || "deepseek/deepseek-v4-flash",
+          messages,
+          temperature: 0.2,
+          max_tokens: 1400,
+          ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+        }),
+      });
+      if (!res.ok) {
+        const t = await res.text();
+        lastErr = `OpenRouter ${res.status}: ${t.slice(0, 300)}`;
+        if (res.status >= 400 && res.status < 500) break; // 4xx not retryable
+        await sleep(1000 * (attempt + 1));
+        continue;
+      }
+      const data = await res.json();
+      const content = data.choices?.[0]?.message?.content ?? "";
+      const finish = data.choices?.[0]?.finish_reason;
+      // Empty or truncated-but-empty content = the flake; retry with backoff.
+      if (content && content.trim().length > 2 && finish !== "length") {
+        return content;
+      }
+      lastErr = finish === "length" ? "truncated response" : "empty response";
+      // If finish is "length" the model ran out of budget — shrink the payload
+      // hint by retrying (the caller's prompt may differ) with a short pause.
+      await sleep(800 * (attempt + 1));
+    } catch (e) {
+      lastErr = String(e instanceof Error ? e.message : e);
+      await sleep(1000 * (attempt + 1));
+    }
   }
-  const data = await res.json();
-  return data.choices?.[0]?.message?.content ?? "";
+  throw new Error(lastErr || "OpenRouter returned no usable content");
 }
+
+function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
 function safeParse<T>(raw: string, fallback: T): T {
   try {

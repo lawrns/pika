@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 const AGENTS = [
@@ -17,37 +17,70 @@ const EXAMPLES = [
   "Pareja de Chihuahua a Buenos Aires, 5 al 25 de octubre de 2026, mejor valor",
 ];
 
-type Phase = { status: "idle" | "running" | "error"; done: boolean[]; active: number };
+type Phase = { status: "idle" | "running" | "done"; done: boolean[]; active: number };
+type Outcome =
+  | { kind: "idle" }
+  | { kind: "running" }
+  | { kind: "success"; quoteId: string }
+  | { kind: "no_match"; reason: string; hint?: string }
+  | { kind: "timeout" }
+  | { kind: "error"; msg: string };
 
-export default function EngineConsole() {
+/** Rewrite the user's request with a relaxed constraint so they can retry fast. */
+function stripEuConstraint(msg: string): string {
+  return msg.replace(/sin escalas en EUA|sin escala en EUA|no escalas en EUA|no escala en EUA|sin parar en EUA/i, "preferible sin EUA si es posible").trim();
+}
+function broadenDates(msg: string): string {
+  return msg.concat(", con fechas flexible ±4 días si es posible");
+}
+function dropStrictHints(msg: string): string {
+  return msg.replace(/no[ -]?[a-zà-ú ]*scalas en EUA|exactamente|solo el [0-9]+ de[^,]*|con [a-z]* ([a-z]+ [a-z]+)/gi, "").trim().slice(0, 240);
+}
+
+const CLIENT_WATCHDOG_MS = 150000; // safety net if the Lambda is reaped before it can emit a terminal event
+
+export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: string }) {
   const [message, setMessage] = useState(
     "Pareja de Chihuahua a París, del 20 de septiembre al 1 de diciembre de 2026, vuelo y hotel, lo mejor."
   );
   const [phase, setPhase] = useState<Phase>({ status: "idle", done: AGENTS.map(() => false), active: -1 });
   const [timings, setTimings] = useState<(number | null)[]>(AGENTS.map(() => null));
-  const [error, setError] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
 
-  async function run() {
-    if (phase.status === "running") return;
-    if (message.trim().length < 10) { setError("Cuéntame un poco más del viaje."); return; }
-    setError(null);
+  const endWatchdog = () => { if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; } };
+  const armWatchdog = () => {
+    endWatchdog();
+    watchdogRef.current = setTimeout(() => {
+      setOutcome({ kind: "timeout" });
+      setPhase((p) => ({ ...p, status: "idle" }));
+    }, CLIENT_WATCHDOG_MS);
+  };
+
+  useEffect(() => () => endWatchdog(), []);
+
+  async function run(text?: string) {
+    const msg = (text ?? message).trim();
+    if (msg.length < 10) { setOutcome({ kind: "error", msg: "Cuéntame un poco más del viaje (ciudad, fechas, cuántos viajan)." }); return; }
+    setOutcome({ kind: "running" });
     setPhase({ status: "running", done: AGENTS.map(() => false), active: 0 });
     setTimings(AGENTS.map(() => null));
+    endWatchdog();
 
     try {
       const res = await fetch("/api/engine/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message: msg }),
       });
-      if (!res.ok || !res.body) throw new Error(dataErr(res));
+      if (!res.ok || !res.body) throw new Error(res.status >= 500 ? "engine_down" : `HTTP ${res.status}`);
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
-      let quoteId: string | null = null;
-      const seen = new Set<string>();
+      let terminal: Outcome = { kind: "timeout" }; // default if stream ends silently
+      armWatchdog();
 
       while (true) {
         const { done, value } = await reader.read();
@@ -68,63 +101,137 @@ export default function EngineConsole() {
                 return { ...p, done: d, active: Math.min(idx + 1, AGENTS.length - 1) };
               });
               setTimings((t) => { const n = [...t]; n[idx] = ev.ms as number; return n; });
-            } else if (!seen.has(ev.agent)) {
-              seen.add(ev.agent);
             }
           } else if (ev.type === "done") {
-            quoteId = ev.quoteId as string;
+            terminal = { kind: "success", quoteId: String(ev.quoteId ?? "") };
+          } else if (ev.type === "no_match") {
+            terminal = { kind: "no_match", reason: String(ev.reason ?? ""), hint: (ev.hint as string) || undefined };
+          } else if (ev.type === "timeout") {
+            terminal = { kind: "timeout" };
           } else if (ev.type === "error") {
-            throw new Error(String(ev.error));
+            terminal = { kind: "error", msg: friendlyError(String(ev.error)) };
           }
         }
       }
 
-      if (!quoteId) throw new Error("El motor no devolvió una cotización.");
-      setPhase({ status: "idle", done: AGENTS.map(() => true), active: -1 });
-      setTimeout(() => router.push(`/quote/${quoteId}`), 600);
+      endWatchdog();
+      setPhase((p) => ({ ...p, status: "idle" }));
+
+      if (terminal.kind === "success" && terminal.quoteId) {
+        setTimeout(() => router.push(`/quote/${terminal.quoteId}`), 600);
+      } else {
+        setOutcome(terminal);
+      }
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
-      setPhase({ status: "error", done: AGENTS.map(() => false), active: -1 });
+      endWatchdog();
+      const m = String(e instanceof Error ? e.message : e);
+      setOutcome(m === "engine_down" ? { kind: "error", msg: "El motor no respondió. Es un problema temporal — reinténtalo en un momento." } : friendlyErr(m));
+      setPhase((p) => ({ ...p, status: "idle" }));
     }
   }
 
-  function dataErr(res: Response): string {
-    return res.status >= 500 ? "El motor no respondió. Intenta de nuevo." : `HTTP ${res.status}`;
+  function friendlyErr(m: string): Outcome {
+    if (/timeout/i.test(m)) return { kind: "timeout" };
+    return { kind: "error", msg: friendlyError(m) };
   }
+
+  function friendlyError(m: string): string {
+    if (/fetch failed/i.test(m)) return "El motor no está disponible ahora. Intenta de nuevo en unos segundos.";
+    if (/engine_failed/i.test(m) || /quote insert/i.test(m)) return "El motor tuvo un problema al guardar tu cotización. Reintenta — es temporal.";
+    if (/engine_incomplete/i.test(m)) return "El motor no terminó de armar tu cotización. Es temporal — reintenta en un momento.";
+    return m;
+  }
+
+  function resetForRetry(newMsg?: string) {
+    setOutcome({ kind: "idle" });
+    setPhase({ status: "idle", done: AGENTS.map(() => false), active: -1 });
+    setTimings(AGENTS.map(() => null));
+    if (newMsg) setMessage(newMsg);
+  }
+
+  const running = phase.status === "running" || outcome.kind === "running";
 
   return (
     <div className="console">
       <label htmlFor="traza-msg" style={{ display: "block", fontSize: "var(--fs-11)", letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--cream-muted)", marginBottom: 8 }}>
         Tu viaje en una frase
       </label>
-      <textarea id="traza-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={3} disabled={phase.status === "running"} />
+      <textarea id="traza-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={3} disabled={running} />
       <div className="chips-row">
         {EXAMPLES.map((x) => (
-          <button key={x} className="chip-btn" disabled={phase.status === "running"} onClick={() => setMessage(x)}>
-            {x.split(",")[0]}…
-          </button>
+          <button key={x} className="chip-btn" disabled={running} onClick={() => setMessage(x)}>{x.split(",")[0]}…</button>
         ))}
       </div>
+
       <div style={{ display: "flex", gap: 12, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
-        <button onClick={run} disabled={phase.status === "running"} className="btn lime">
-          {phase.status === "running" ? "Investigando…" : "Cotiza tu viaje gratis"}
+        <button onClick={() => run()} disabled={running} className="btn lime">
+          {running ? "Investigando…" : outcome.kind === "timeout" || outcome.kind === "error" || outcome.kind === "no_match" ? "Reintentar" : "Cotiza tu viaje gratis"}
         </button>
         <span style={{ fontSize: "var(--fs-11)", color: "var(--cream-muted)" }}>
           6 agentes · DeepSeek v4 flash vía OpenRouter · gratis, sin registro
         </span>
       </div>
 
-      {error && (
-        <div role="alert" style={{ marginTop: 14, padding: 12, border: "1px solid rgba(255,92,53,.5)", borderRadius: 10, color: "#ffb39d", background: "rgba(255,92,53,.1)" }}>
-          {error}
+      {outcome.kind === "no_match" && (
+        <div role="status" style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "rgba(79,117,255,.1)", border: "1px solid rgba(79,117,255,.35)" }}>
+          <div style={{ fontWeight: 700, color: "var(--white)", marginBottom: 6, fontFamily: "var(--font-fraunces), serif", fontSize: 15 }}>
+            Sin coincidencias esta vez
+          </div>
+          <p style={{ margin: "0 0 6px", fontSize: 13.5, color: "rgba(255,255,255,.82)" }}>{outcome.reason}</p>
+          {outcome.hint && <p style={{ margin: 0, fontSize: 12.5, color: "rgba(255,255,255,.62)" }}>{outcome.hint}</p>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+            <button className="chip-btn" onClick={() => run(stripEuConstraint(message))} disabled={running}>
+              {/* keep the quote data; relax the EUA constraint */}
+              <span className="es">Quitar EUA si es posible</span><span className="en">Allow US if needed</span>
+            </button>
+            <button className="chip-btn" onClick={() => run(broadenDates(message))} disabled={running}>
+              <span className="es">Fechas más flexibles</span><span className="en">Flexible dates</span>
+            </button>
+            <button className="chip-btn" onClick={() => run(dropStrictHints(message))} disabled={running}>
+              <span className="es">Sin restricciones estrictas</span><span className="en">Drop strict filters</span>
+            </button>
+          </div>
+          {humanWhatsapp && (
+            <a href={`https://wa.me/${humanWhatsapp}?text=${encodeURIComponent(`Hola, busqué un viaje y no salieron coincidencias. Mi intento: "${message}". ¿Me ayudan con una propuesta directa?`)}`} target="_blank" rel="noopener noreferrer" className="btn ghost on-dark" style={{ marginTop: 12 }}>
+              <span className="es">Hablar con un asesor</span><span className="en">Talk to an advisor</span> ←
+            </a>
+          )}
         </div>
       )}
 
-      {(phase.status === "running" || phase.done.some(Boolean)) && (
+      {outcome.kind === "timeout" && (
+        <div role="status" style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "rgba(255,92,53,.12)", border: "1px solid rgba(255,92,53,.4)" }}>
+          <div style={{ fontWeight: 700, color: "var(--white)", marginBottom: 6, fontFamily: "var(--font-fraunces), serif", fontSize: 15 }}>
+            Se está tardando más de lo normal
+          </div>
+          <p style={{ margin: "0 0 6px", fontSize: 13.5, color: "rgba(255,255,255,.82)" }}>
+            A veces la primera consulta tarda porque el motor arranca en caliente. No perdimos tu viaje.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+            <button className="btn lime" onClick={() => run()} disabled={running}>Reintentar ahora</button>
+            {humanWhatsapp && (
+              <a href={`https://wa.me/${humanWhatsapp}?text=${encodeURIComponent(`Hola, mi consulta tardó demasiado: "${message}". ¿Me ayudan directamente?`)}`} target="_blank" rel="noopener noreferrer" className="btn ghost on-dark">
+                <span className="es">Que me ayude un asesor</span><span className="en">Get an advisor</span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
+      {outcome.kind === "error" && (
+        <div role="alert" style={{ marginTop: 16, padding: 12, border: "1px solid rgba(255,92,53,.5)", borderRadius: 10, color: "#ffb39d", background: "rgba(255,92,53,.1)" }}>
+          {outcome.msg}
+          <div style={{ marginTop: 10 }}>
+            <button className="btn lime" onClick={() => run()} disabled={running}>Reintentar</button>
+          </div>
+        </div>
+      )}
+
+      {(running || phase.done.some(Boolean)) && (
         <div style={{ marginTop: 16 }} aria-live="polite">
           {AGENTS.map(([agent, doing], i) => {
             const done = phase.done[i];
-            const active = phase.status === "running" && phase.active <= i && !done;
+            const active = running && phase.active <= i && !done;
             return (
               <div key={agent} className={`step-line ${done ? "done" : active ? "active" : ""}`}>
                 <span className="tick">{done ? "✓" : active ? <span className="spinner" /> : "·"}</span>

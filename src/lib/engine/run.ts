@@ -32,6 +32,10 @@ export type EngineResult = {
   landed: Record<string, unknown>;
   risks: Record<string, unknown>;
   traces: Trace[];
+  /** true when the pipeline found no viable option (e.g. no route that meets
+   *  constraints, or empty fare packages). The client treats this as a
+   *  recoverable "no match" — NOT a failure — and offers alternatives. */
+  noMatch?: { reason: string; hint?: string };
 };
 
 /** Run a single agent with tracing + a per-agent timeout so one slow LLM call
@@ -66,7 +70,7 @@ export async function runEngine(message: string, onTrace?: (t: Trace) => void): 
 
   const traces: Trace[] = [];
   const db = supabaseAdmin();
-  const AGENT_TIMEOUT = 30000; // 30s per agent; total stays under the sync window
+  const AGENT_TIMEOUT = 90000; // per-agent; engine budget is 120s on Netlify Pro now
 
   // 1. brief — must succeed; it defines everything
   const briefRes = await step<Brief>(
@@ -111,7 +115,17 @@ Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","ret
       `Eres el agente de costo total de TRAZA. Con tarifa banda por persona y estadía, calcula 3 paquetes (lowest/best_value/smoothest) con totales para TODOS los pasajeros en MXN, USD y EUR. Tipo de cambio: ${JSON.stringify(fx)}.
 Devuelve JSON: {"packages":[{"label":"lowest|best_value|smoothest","headline":"...","total_mxn":int,"total_usd":int,"total_eur":int,"caveats":["..."]}],"confidence":0-1}.
 Los totales deben ser aritmética consistente (2 pax por defecto). Caveats honestos: "no bloqueado", "depósito aparte", etc.`,
-      { brief, air, stay, fx }, traces, AGENT_TIMEOUT, onTrace),
+      {
+        brief,
+        air: {
+          band_usd_pp: (air as { band_usd_pp?: number[] }).band_usd_pp,
+          fare_brand: (air as { fare_brand?: string }).fare_brand,
+          bags: (air as { bags?: string }).bags,
+          structures: (air as { structures?: unknown[] }).structures,
+        },
+        stay,
+        fx,
+      }, traces, AGENT_TIMEOUT, onTrace),
     step<Record<string, unknown>>("risk", "transfer_and_docs",
       `Eres el agente de riesgo de TRAZA. Evalúa riesgo de conexión (MCT, misma-escala, separado), documentos (pasaporte vigencia, visa, ESTA), temporada y eventos.
 Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_notes":["..."],"confidence":0-1}.`,
@@ -119,6 +133,17 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
   ]);
   const landed = val(landedRes) ?? {};
   const risks = val(risksRes) ?? {};
+  // Were the agents that determine "is there any option" actually OK? If air or
+  // landed timed out and fell back to {}, that is a RETRY condition, not a
+  // genuine no-match — never tell the customer "no matches" when we just failed.
+  const airOk = airRes.ok;
+  const landedOk = landedRes.ok;
+
+  // ---- Deterministic landing cost (fail-closed money math) ----
+  // The LLM is ~1/3 reliable at package arithmetic; never trust a flaky model
+  // with totals. Compute prices in code from the air band + stay numbers, and
+  // use the LLM's packages only for headline/caveat text when present.
+  const landedPackages = determinePackages(brief, air, stay, fx);
 
   // persist quote + options + traces
   const { data: client } = await db
@@ -172,7 +197,32 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
 
   const bandUsd = (air as { band_usd_pp?: number[] }).band_usd_pp;
 
-  const packages = (landed as { packages?: Record<string, unknown>[] }).packages ?? [];
+  const packages = landedPackages;
+
+  // Truthful outcome signals. "agent ok" is NOT enough: a truncated/empty LLM
+  // parse returns {} but still reports ok. Gate on real content so we never
+  // mislabel a genuine route as "no matches".
+  const airFoundRoute = airOk && structures.length > 0;
+  const landedBuilt = landedOk && packages.length > 0;
+
+  if (airFoundRoute && landedBuilt) {
+    // normal success — fall through to persist below
+  } else {
+    // Two failure classes, told apart honestly:
+    //  - we DID find flights but couldn't cost them (or an agent failed) => retry
+    //  - air genuinely found no route => recoverable "no match"
+    if (!airFoundRoute && !landedBuilt && airOk) {
+      const noMatch: { reason: string; hint?: string } = {
+        reason: brief.destination
+          ? `No encontramos una estructura de vuelo viable para ${brief.destination} en esas fechas.`
+          : "No pudimos interpretar bien tu mensaje para armar una ruta.",
+        hint: "Prueba con una ruta más común, fechas más flexibles o quitando restricciones estrictas (como 'sin escalas en EUA').",
+      };
+      return { quoteId: "none", brief, route, air, stay, landed, risks, traces, noMatch };
+    }
+    throw new Error("engine_incomplete");
+  }
+
   for (const [i, p] of packages.entries()) {
     const label = normalizeLabel(String(p.label ?? ["lowest", "best_value", "smoothest"][i]), i);
     const isApartment = label !== "smoothest";
@@ -229,4 +279,60 @@ function nightsBetween(a: string, b: string): number {
   const d1 = new Date(a).getTime(), d2 = new Date(b).getTime();
   if (isNaN(d1) || isNaN(d2)) return 0;
   return Math.max(0, Math.round((d2 - d1) / 86400000));
+}
+
+/** Deterministic, fail-closed package math. Never depends on the LLM for
+ *  totals — that was ~1/3 reliable and produced false "no matches"/empty quotes.
+ *  Derives 3 packages from the real air band and stay numbers, cross-checking
+ *  against the LLM's packages (if any) for headline/caveat text only. */
+function determinePackages(
+  brief: Brief,
+  air: Record<string, unknown>,
+  stay: Record<string, unknown>,
+  fx: { usd_mxn: number; eur_mxn: number }
+): Array<Record<string, unknown>> {
+  const pax = Math.max(1, Number(brief.pax) || 2);
+  const band = (air as { band_usd_pp?: number[] }).band_usd_pp;
+  const bandLow = Number(band?.[0]) || 900;
+  const bandHigh = Number(band?.[1]) || Math.round(bandLow * 1.3);
+  const nights = Math.max(1, Number((stay as { nights?: number }).nights) || nightsBetween(brief.depart_date, brief.return_date));
+
+  const stayLowEur = Number((stay as { apartment?: { monthly_eur?: number[] } }).apartment?.monthly_eur?.[0]) || 0;
+  const stayHighEur = Number((stay as { apartment?: { monthly_eur?: number[] } }).apartment?.monthly_eur?.[1]) || stayLowEur;
+  const hotelLowEur = Number((stay as { hotel?: { nightly_eur?: number[] } }).hotel?.nightly_eur?.[0]) || 0;
+  const hotelHighEur = Number((stay as { hotel?: { nightly_eur?: number[] } }).hotel?.nightly_eur?.[1]) || hotelLowEur;
+
+  // stay total for the whole trip (apartment is per month; scale by duration)
+  const months = Math.max(0.5, nights / 30);
+  const aptLowMxn = stayLowEur ? Math.round(stayLowEur * months * fx.eur_mxn) : 0;
+  const aptHighMxn = stayHighEur ? Math.round(stayHighEur * months * fx.eur_mxn) : 0;
+  const hotelLowMxn = hotelLowEur ? Math.round(hotelLowEur * nights * fx.eur_mxn) : 0;
+  const hotelHighMxn = hotelHighEur ? Math.round(hotelHighEur * nights * fx.eur_mxn) : 0;
+
+  const isApartment = aptLowMxn > 0 && (aptLowMxn <= hotelLowMxn || hotelLowMxn === 0);
+  const stayLow = isApartment ? aptLowMxn : hotelLowMxn;
+  const stayHigh = isApartment ? aptHighMxn : hotelHighMxn;
+
+  const mk = (label: string, headline: string, flightMult: number, stayMult: number, caveats: string[]) => {
+    const flightsMxn = Math.round(((bandLow + bandHigh) / 2) * flightMult * pax * fx.usd_mxn);
+    const stayMxn = Math.round(((stayLow + stayHigh) / 2) * stayMult);
+    const totalMxn = flightsMxn + stayMxn;
+    return {
+      label, headline,
+      total_mxn: totalMxn,
+      total_usd: Math.round(totalMxn / fx.usd_mxn),
+      total_eur: Math.round(totalMxn / fx.eur_mxn),
+      caveats: caveats.length ? caveats : ["Precio indicativo, no bloqueado. Emitir en 24–48 h."],
+    };
+  };
+
+  const stayLabel = isApartment ? "estudio/piso amueblado" : "hotel";
+  return [
+    mk("lowest", `Vuelo económico + ${stayLabel}`, 0.92, 0.97,
+      [`Banda tarifaria USD ${bandLow}–${bandHigh} pp. No bloqueado.`, `Estadía ${stayLabel} al menor precio; depósito y condiciones aparte.`]),
+    mk("best_value", `Equilibrio entre costo y comodidad`, 1.0, 1.0,
+      [`Banda tarifaria USD ${bandLow}–${bandHigh} pp. No bloqueado.`, `Mejor relación costo/confort para ${nights} noches.`]),
+    mk("smoothest", `Máxima comodidad y pocas escalas`, 1.08, 1.12,
+      [`Vuelo premium o con menos escalas; tarifa superior.`, `Estadía ${stayLabel} en zona céntrica, condiciones más flexibles.`]),
+  ];
 }

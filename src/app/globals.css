@@ -142,6 +142,83 @@ section.block-tight { padding: 40px 0; }
 .section-head { max-width: 640px; margin-bottom: 28px; }
 .section-head h2 { margin: 10px 0 8px; }
 
+/* ============ uniform editorial language (sub-pages) ============ */
+
+/* bento grid — varied spans, one dominant tile, so no two pages look like a
+   flat wall of equal cards */
+.bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+.bento > * { grid-column: span 4; }
+.bento .span-6 { grid-column: span 6; }
+.bento .span-8 { grid-column: span 8; }
+.bento .span-4 { grid-column: span 4; }
+.bento .span-12 { grid-column: span 12; }
+@media (max-width: 860px) {
+  .bento { grid-template-columns: repeat(6, 1fr); }
+  .bento > *, .bento .span-4, .bento .span-6, .bento .span-8, .bento .span-12 { grid-column: span 6; }
+}
+
+/* hero stat strip — a row of mono figures pulled right under the lead */
+.stat-strip {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin-top: 30px; border-top: 1px solid var(--cream-line); padding-top: 22px;
+}
+.stat-strip .s { min-width: 0; }
+.stat-strip .s b {
+  font-family: var(--font-fraunces), serif; font-weight: 700;
+  font-size: clamp(22px, 2.6vw, 32px); letter-spacing: -0.03em; display: block;
+}
+.stat-strip .s span { font-family: var(--font-mono), monospace; font-size: 10.5px; color: var(--cream-muted); text-transform: uppercase; letter-spacing: .1em; }
+@media (max-width: 720px) { .stat-strip { grid-template-columns: 1fr; gap: 14px; } }
+
+/* giant typographic number (editorial scale contrast) */
+.giant-num {
+  font-family: var(--font-fraunces), serif; font-weight: 800;
+  font-size: clamp(52px, 8vw, 110px); letter-spacing: -0.05em; line-height: .92;
+}
+.giant-unit { font-family: var(--font-fraunces), serif; font-weight: 400; font-size: clamp(18px, 2.4vw, 30px); letter-spacing: -0.02em; color: var(--accent); }
+
+/* full-bleed tinted band */
+.band-band { position: relative; overflow: hidden; }
+.band-sand { background: var(--sand); }
+.band-night { background: var(--night); color: var(--white); }
+.band-sand .giant-num, .band-night .giant-num { color: inherit; }
+
+/* feature card: number + title + body with a hairline top */
+.feature-card { border-top: 2px solid var(--line-strong); padding-top: 18px; }
+.feature-card .fc-num {
+  font-family: var(--font-fraunces), serif; font-weight: 700;
+  font-size: clamp(30px, 4vw, 48px); letter-spacing: -0.04em; line-height: 1;
+}
+.feature-card .fc-num small { font-size: .42em; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.feature-card h3 { font-size: var(--fs-lg); margin: 14px 0 6px; }
+.feature-card p { margin: 0; color: var(--muted); font-size: var(--fs-130); }
+
+/* framed product artifact (hero/feature proof) */
+.proof-frame {
+  border-radius: 16px; overflow: hidden; border: 1px solid var(--line-strong);
+  box-shadow: 0 30px 70px rgba(16,25,39,0.32);
+  background: var(--card); position: relative;
+}
+.proof-frame img { display: block; width: 100%; height: auto; }
+.proof-frame .cap {
+  position: absolute; left: 12px; bottom: 12px; z-index: 2;
+  background: var(--night); color: var(--white);
+  font-size: 10.5px; font-weight: 600; letter-spacing: .05em;
+  padding: 6px 11px; border-radius: 999px; box-shadow: 0 6px 18px rgba(0,0,0,.3);
+}
+
+/* numbered lead-in list (process / how-it-works) */
+.numbered { display: grid; gap: 0; }
+.numbered { counter-reset: ln; }
+.numbered .li {
+  display: grid; grid-template-columns: 54px 1fr; gap: 16px;
+  padding: 20px 0; border-top: 1px solid var(--line); counter-increment: ln;
+}
+.numbered .li:first-child { border-top: 0; padding-top: 4px; }
+.numbered .li .idx { font-family: var(--font-fraunces), serif; font-weight: 700; font-size: 30px; letter-spacing: -0.03em; color: var(--orange); line-height: 1; }
+.numbered .li h3 { font-size: var(--fs-lg); margin: 2px 0 6px; }
+.numbered .li p { margin: 0; color: var(--muted); font-size: var(--fs-130); }
+
 html[lang="es"] .en { display: none !important; }
 html[lang="en"] .es { display: none !important; }
 

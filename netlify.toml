@@ -5,11 +5,14 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Long-running engine: raise sync function timeout (Netlify Pro max 60s).
+# Long-running engine: the @netlify/plugin-nextjs bundles all routes into one
+# serverless handler. Raise that handler's sync time limit so the ~50-65s engine
+# run can complete (Netlify Pro supports up to 15 min for sync functions).
 [functions]
   node_bundler = "esbuild"
-  [functions."engine-handler"]
-    max_duration = 60
+
+  [functions."___netlify-server-handler"]
+    max_duration = 300
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"

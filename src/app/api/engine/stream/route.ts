@@ -9,8 +9,15 @@ export const dynamic = "force-dynamic";
  *  its Lambda runtime cannot flush a true text/event-stream over HTTP/2.
  *  So we stream NDJSON: a keepalive {type:"tick"} every 6s keeps the gateway
  *  open while the engine runs, per-agent {type:"agent"} lines stream progress,
- *  and the final {type:"done", quoteId} tells the client where to navigate.
- *  runEngine persists the quote (single row) — no pre-created stub needed. */
+ *  then an explicit terminal event so the client NEVER has to guess:
+ *    - {type:"done", quoteId}            → success, navigate
+ *    - {type:"no_match", reason, hint}   → recoverable no match, offer alternatives
+ *    - {type:"timeout"}                  → engine exceeded budget (cold Lambda)
+ *    - {type:"error", error}             → real failure
+ *  A hard watchdog races the engine so a killed Lambda surfaces as "timeout"
+ *  (client can retry) rather than a silent stream end. */
+const ENGINE_BUDGET_MS = 120000; // Netlify Pro sync now allows 300s; give the engine headroom
+
 export async function POST(req: Request) {
   const { message } = await req.json().catch(() => ({ message: "" }));
   if (!message || typeof message !== "string" || message.trim().length < 10) {
@@ -19,22 +26,33 @@ export async function POST(req: Request) {
 
   const enc = new TextEncoder();
   let closed = false;
+  let finished = false;
   const stream = new ReadableStream({
     async start(controller) {
       const send = (obj: unknown) => { if (!closed) controller.enqueue(enc.encode(JSON.stringify(obj) + "\n")); };
-      const keepalive = setInterval(() => send({ type: "tick", t: Date.now() }), 6000);
+      const keepalive = setInterval(() => { if (!finished) send({ type: "tick", t: Date.now() }); }, 6000);
+      const end = (obj: unknown) => { if (finished) return; finished = true; clearInterval(keepalive); send(obj); send({ type: "eof" }); closed = true; try { controller.close(); } catch { /* done */ } };
       const t0 = Date.now();
-      try {
+
+      const watchdog = new Promise<"timeout">((resolve) => {
+        setTimeout(() => resolve("timeout"), ENGINE_BUDGET_MS);
+      });
+
+      const runP = (async () => {
         const onTrace = (t: Trace) => send({ type: "agent", agent: t.agent, ms: t.ms, confidence: t.confidence });
         const res = await runEngine(message.trim(), onTrace);
-        send({ type: "done", quoteId: res.quoteId, ms: Date.now() - t0 });
+        if (res.noMatch) {
+          end({ type: "no_match", reason: res.noMatch.reason, hint: res.noMatch.hint });
+        } else {
+          end({ type: "done", quoteId: res.quoteId, ms: Date.now() - t0 });
+        }
+      })();
+
+      try {
+        const winner = await Promise.race([runP.then(() => "done" as const), watchdog]);
+        if (winner === "timeout") end({ type: "timeout" });
       } catch (e) {
-        send({ type: "error", error: String(e instanceof Error ? e.message : e).slice(0, 300) });
-      } finally {
-        clearInterval(keepalive);
-        if (!closed) send({ type: "eof" });
-        closed = true;
-        try { controller.close(); } catch { /* already closed */ }
+        end({ type: "error", error: String(e instanceof Error ? e.message : e).slice(0, 300) });
       }
     },
   });

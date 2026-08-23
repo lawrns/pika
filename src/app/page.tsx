@@ -102,7 +102,7 @@ export default function Home() {
           <span className="es">Corre el pipeline real (DeepSeek vía OpenRouter): brief → ruta → tarifas → estadía → costo total → riesgo. Todo queda auditado en la base.</span>
           <span className="en">Run the real pipeline (DeepSeek via OpenRouter): brief → route → airfare → stay → total cost → risk. Everything is audited in the database.</span>
         </p>
-        <div className="reveal" data-d="140"><EngineConsole /></div>
+        <div className="reveal" data-d="140"><EngineConsole humanWhatsapp="5216141234567" /></div>
       </section>
 
       {/* MANIFESTO — 3 color cards (original palette) */}
