@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { Hero, Band, Closing } from "@/components/page-shell";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = { title: "TRAZA · Producto", description: "Dossier móvil con evidencia, costo total, reglas claras y monitoreo 24/7. La cotización que puedes auditar." };
 
 const FEATURES: { n: string; unit?: string; title: string; body: string }[] = [

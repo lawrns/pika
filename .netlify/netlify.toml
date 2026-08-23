@@ -3,8 +3,8 @@ redirectsOrigin = "inline"
 
 [functions]
 
-[functions.engine-handler]
-max_duration = 60.0
+[functions.___netlify-server-handler]
+max_duration = 300.0
 
 [functions."*"]
 node_bundler = "esbuild"

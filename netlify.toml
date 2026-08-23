@@ -17,7 +17,53 @@
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
+# HTML routes must NEVER be served from the edge cache. A stale 304 on
+# max-age=0, must-revalidate HTML is what forces the constant hard-refresh:
+# the browser revalidates, gets an old ETag, and keeps the previous build.
+# force-dynamic on each page is the primary fix; this header is the guarantee.
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/producto"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/motor"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/demo-paris"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/agencias"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/precios"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/ops"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+# API must never be cached (engine stream + JSON endpoints)
 [[headers]]
   for = "/api/*"
   [headers.values]
     Cache-Control = "no-store"
+
+# Hashed static assets are safe to cache forever (fingerprint + immutable).
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
