@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PricingTable from "@/components/pricing-table";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "PIKA · Precios para agencias" };
 
 const faqs = [
