@@ -36,6 +36,6 @@ module.exports=[60168,a=>{"use strict";var b=a.i(7997),c=a.i(95936),d=a.i(3236),
         .btn.ghost.on-dark:hover {
           background: rgba(255, 255, 255, 0.09);
         }
-      `})]})}])},28004,function(a){a.n(a.i(60168))},64195,a=>{"use strict";a.s(["default",()=>b]);let b=(0,a.i(11857).registerClientReference)(function(){throw Error("Attempted to call the default export of [project]/src/components/engine-console.tsx from the server, but it's on the client. It's not possible to invoke a client function from the server, it can only be rendered as a Component or passed to props of a Client Component.")},"[project]/src/components/engine-console.tsx","default")},93749,a=>{"use strict";var b=a.i(64195);a.n(b)}];
+      `})]})},"dynamic",0,"force-dynamic"])},28004,function(a){a.n(a.i(60168))},64195,a=>{"use strict";a.s(["default",()=>b]);let b=(0,a.i(11857).registerClientReference)(function(){throw Error("Attempted to call the default export of [project]/src/components/engine-console.tsx from the server, but it's on the client. It's not possible to invoke a client function from the server, it can only be rendered as a Component or passed to props of a Client Component.")},"[project]/src/components/engine-console.tsx","default")},93749,a=>{"use strict";var b=a.i(64195);a.n(b)}];
 
 //# sourceMappingURL=src_16f41u1._.js.map

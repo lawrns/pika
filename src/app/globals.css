@@ -277,9 +277,17 @@ footer.site a:hover { color: var(--lime); }
 @keyframes shimmer { to { transform: translateX(100%); } }
 
 /* ---------- reveal ---------- */
-.reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.55s ease, transform 0.55s ease; }
-.reveal.in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .skeleton::after { animation: none; } }
+/* Progressive enhancement: content is VISIBLE BY DEFAULT (crawlers, no-JS,
+   first paint all see everything). Only when <html> carries .js do we hide and
+   animate on scroll. This guarantees a landing page is never a blank wall that
+   "looks broken" and triggers a hard-refresh. */
+.reveal { opacity: 1; transform: none; }
+html.js .reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.55s ease, transform 0.55s ease; }
+html.js .reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal, html.js .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .skeleton::after { animation: none; }
+}
 
 /* ---------- misc ---------- */
 .bigcard { position: relative; overflow: hidden; border-radius: var(--radius); padding: 22px; min-height: 230px; color: #fff; }
