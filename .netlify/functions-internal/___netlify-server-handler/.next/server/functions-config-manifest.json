@@ -6,6 +6,7 @@
     },
     "/api/engine/stream": {
       "maxDuration": 300
-    }
+    },
+    "/api/leads": {}
   }
 }

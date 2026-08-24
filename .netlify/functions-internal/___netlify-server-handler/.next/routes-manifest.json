@@ -69,6 +69,12 @@
       "namedRegex": "^/api/engine/stream(?:/)?$"
     },
     {
+      "page": "/api/leads",
+      "regex": "^/api/leads(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/leads(?:/)?$"
+    },
+    {
       "page": "/demo-paris",
       "regex": "^/demo\\-paris(?:/)?$",
       "routeKeys": {},

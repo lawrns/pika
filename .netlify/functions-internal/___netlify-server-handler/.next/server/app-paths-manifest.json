@@ -4,6 +4,7 @@
   "/agencias/page": "app/agencias/page.js",
   "/api/engine/route": "app/api/engine/route.js",
   "/api/engine/stream/route": "app/api/engine/stream/route.js",
+  "/api/leads/route": "app/api/leads/route.js",
   "/demo-paris/page": "app/demo-paris/page.js",
   "/favicon.ico/route": "app/favicon.ico/route.js",
   "/motor/page": "app/motor/page.js",

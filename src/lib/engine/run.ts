@@ -247,10 +247,13 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
     throw new Error("engine_incomplete");
   }
 
-  for (const [i, p] of packages.entries()) {
+  // Batch persistence to cut wall-clock over the DB tunnel (the 60s sync cap
+  // was being hit because ~60 sequential round-trips added ~15-25s). A single
+  // bulk insert per table turns that into ~3 round-trips.
+  const optionRows = packages.map((p, i) => {
     const label = normalizeLabel(String(p.label ?? ["lowest", "best_value", "smoothest"][i]), i);
     const isApartment = label !== "smoothest";
-    const { data: opt } = await db.from("quote_options").insert({
+    return {
       quote_id: quote.id,
       label,
       headline: p.headline ?? `Opción ${i + 1}`,
@@ -264,39 +267,44 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
         ? [...((p.caveats as string[]) ?? []), "Estimación amplia: un agente del motor no respondió; confirma la cifra con tu asesor."]
         : ((p.caveats as string[]) ?? []),
       rank: label === "best_value" ? 1 : i + 2,
-    }).select("id").single();
+    };
+  });
+  const { data: insertedOptions } = await db.from("quote_options").insert(optionRows).select("id, label");
 
-    if (opt) {
-      await db.from("evidence").insert([
-        {
-          option_id: opt.id,
-          claim: `Banda tarifaria indicativa USD ${bandUsd?.[0] ?? "—"}–${bandUsd?.[1] ?? "—"} por persona, ida y vuelta`,
-          source_url: "https://openrouter.ai/deepseek/deepseek-v4-flash",
-          captured_at: new Date().toISOString(),
-          method: "estimate",
-        },
-        {
-          option_id: opt.id,
-          claim: `Estructura de ruta y conexiones evaluada por agente de rutas (${chosenOrigin}–${chosenDest})`,
-          source_url: "https://openrouter.ai/deepseek/deepseek-v4-flash",
-          captured_at: new Date().toISOString(),
-          method: "estimate",
-        },
-      ]);
-    }
+  const evidenceRows: Record<string, unknown>[] = [];
+  for (const [i, p] of packages.entries()) {
+    const opt = (insertedOptions ?? [])[i];
+    if (!opt) continue;
+    const optId = (opt as { id: string }).id;
+    evidenceRows.push(
+      {
+        option_id: optId,
+        claim: `Banda tarifaria indicativa USD ${bandUsd?.[0] ?? "—"}–${bandUsd?.[1] ?? "—"} por persona, ida y vuelta`,
+        source_url: "https://openrouter.ai/deepseek/deepseek-v4-flash",
+        captured_at: new Date().toISOString(),
+        method: "estimate",
+      },
+      {
+        option_id: optId,
+        claim: `Estructura de ruta y conexiones evaluada por agente de rutas (${chosenOrigin}–${chosenDest})`,
+        source_url: "https://openrouter.ai/deepseek/deepseek-v4-flash",
+        captured_at: new Date().toISOString(),
+        method: "estimate",
+      }
+    );
   }
+  if (evidenceRows.length) await db.from("evidence").insert(evidenceRows);
 
   // Quote + options are persisted: the /quote page is fully renderable from
   // here on. Signal readiness NOW so the client can navigate even if the
   // response stream later dies (Netlify cut) before the terminal event.
   onReady?.(quote.id);
 
-  for (const t of traces.slice(0, 40)) {
-    await db.from("decision_traces").insert({
-      quote_id: quote.id, agent: t.agent, action: t.action,
-      output: t.detail, confidence: t.confidence, duration_ms: t.ms,
-    });
-  }
+  const traceRows = traces.slice(0, 40).map((t) => ({
+    quote_id: quote.id, agent: t.agent, action: t.action,
+    output: t.detail, confidence: t.confidence, duration_ms: t.ms,
+  }));
+  if (traceRows.length) await db.from("decision_traces").insert(traceRows);
 
   await db.from("monitoring_jobs").insert({
     quote_id: quote.id, kind: "price_watch",
