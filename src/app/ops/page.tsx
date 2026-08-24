@@ -16,6 +16,9 @@ export default async function Ops() {
     .order("created_at", { ascending: true });
   const { count: grants } = await db
     .from("trip_grants").select("*", { count: "exact", head: true });
+  const { data: leads } = await db
+    .from("agency_leads").select("id, whatsapp, destination, quote_id, status, created_at")
+    .order("created_at", { ascending: false }).limit(20);
 
   return (
     <main className="wrap" style={{ padding: "40px 0 80px" }}>
@@ -90,6 +93,30 @@ export default async function Ops() {
               </tr>
             ))}
             {!codes?.length && <tr><td colSpan={5} style={{ color: "var(--muted)" }}>Sin códigos.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="serif" style={{ fontSize: "var(--fs-220)", margin: "34px 0 12px", fontWeight: 600 }}>
+        <span className="es">Leads de asesor (B2C que superó el gratis)</span><span className="en">Advisor leads (B2C past the free tier)</span>
+      </h2>
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+        <table className="money">
+          <thead><tr>
+            <th><span className="es">Fecha</span><span className="en">Date</span></th><th><span className="es">Contacto</span><span className="en">Contact</span></th>
+            <th><span className="es">Destino / intento</span><span className="en">Destination</span></th><th>Quote</th><th>Estado</th>
+          </tr></thead>
+          <tbody>
+            {(leads ?? []).map((l) => (
+              <tr key={l.id}>
+                <td className="mono" style={{ fontSize: "var(--fs-110)" }}>{new Date(l.created_at).toISOString().slice(0, 16).replace("T", " ")}</td>
+                <td className="mono" style={{ fontSize: "var(--fs-110)" }}>{l.whatsapp ?? "—"}</td>
+                <td style={{ fontSize: "var(--fs-120)" }}>{(l.destination ?? "").slice(0, 60)}</td>
+                <td className="mono" style={{ fontSize: "var(--fs-110)" }}>{l.quote_id ? <Link href={`/quote/${l.quote_id}`} className="mono">abrir</Link> : "—"}</td>
+                <td><span className="pill mono" style={{ fontSize: "var(--fs-100)" }}><span className="dot" />{l.status}</span></td>
+              </tr>
+            ))}
+            {!leads?.length && <tr><td colSpan={5} style={{ color: "var(--muted)" }}>Sin leads aún.</td></tr>}
           </tbody>
         </table>
       </div>

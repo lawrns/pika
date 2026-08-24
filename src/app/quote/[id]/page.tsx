@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { notFound } from "next/navigation";
 import LangToggle from "@/components/lang-toggle";
+import EventFired from "@/components/event-fired";
 import QuoteTickets from "./quote-shell";
 
 export const dynamic = "force-dynamic";
@@ -141,6 +142,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           <span className="mono">{quote.depart_date} → {quote.return_date}</span>
         </div>
       </section>
+      <EventFired event="quote_opened" props={{ quoteId: quote.id }} />
     </main>
   );
 }

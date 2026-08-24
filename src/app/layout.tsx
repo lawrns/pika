@@ -4,6 +4,7 @@ import "./globals.css";
 import SiteNav from "@/components/site-nav";
 import SiteFooter from "@/components/site-footer";
 import Reveal from "@/components/reveal";
+import PostHogProvider from "@/components/posthog-provider";
 
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js');" }} />
       </head>
       <body className={`${fraunces.variable} ${inter.variable} ${plex.variable}`}>
+        <PostHogProvider />
         <SiteNav />
         {children}
         <SiteFooter />

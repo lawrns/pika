@@ -1,5 +1,5 @@
 import { runEngine } from "@/lib/engine/run";
-import { checkAndRecordRun, extractIp, guardrailResponse } from "@/lib/guardrail";
+import { checkRun, commitRun, extractIp, guardrailResponse } from "@/lib/guardrail";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -9,17 +9,20 @@ export const dynamic = "force-dynamic";
  *  HTTP/2 reliably (transport resets mid-stream). This returns a JSON
  *  { quoteId, ms, traces } once the engine completes. */
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}) as Record<string, unknown>);
+  const body = await req.json().catch(() => ({} as Record<string, unknown>));
   const message = typeof body.message === "string" ? body.message : "";
   if (!message || message.trim().length < 10) {
     return new Response(JSON.stringify({ error: "message too short" }), { status: 400 });
   }
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
-  const g = await checkAndRecordRun(req, typeof (body as Record<string, unknown>).code === "string" ? String((body as Record<string, unknown>).code) : undefined);
-  if (!g.ok) return guardrailResponse(g.reason);
+  // Read-only gate (ADR-0005): a failed run must never consume the allowance.
+  const code = typeof body.code === "string" ? body.code : undefined;
+  const g = await checkRun(req, code);
+  if (!g.ok) return guardrailResponse(g.reason, ("lastQuoteId" in g ? g.lastQuoteId : undefined));
   const t0 = Date.now();
   try {
     const { quoteId } = await runEngine(message.trim(), undefined, extractIp(req));
+    await commitRun(req, { free: g.free, code: g.code, quoteId });
     return Response.json({ quoteId, ms: Date.now() - t0 });
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e);

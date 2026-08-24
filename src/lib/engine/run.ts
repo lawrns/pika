@@ -32,6 +32,10 @@ export type EngineResult = {
   landed: Record<string, unknown>;
   risks: Record<string, unknown>;
   traces: Trace[];
+  /** true when one or more agents failed and we fell back to a conservative
+   *  indicative band (ADR-0007). The quote is still complete and honest — it is
+   *  just wider than a fully-researched one, and labeled so. */
+  degraded?: boolean;
   /** true when the pipeline found no viable option (e.g. no route that meets
    *  constraints, or empty fare packages). The client treats this as a
    *  recoverable "no match" — NOT a failure — and offers alternatives. */
@@ -104,14 +108,29 @@ Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"mo
       { destination: brief.destination, nights }, traces, AGENT_TIMEOUT, onTrace),
   ]);
   const route = val(routeRes) ?? {};
-  const stay = val(stayRes) ?? {};
+  let stay = val(stayRes) ?? {};
+  let degraded = false;
+  // Lodging: if the agent failed (empty/partial), fall back to a conservative
+  // long-stay band so a quote still completes honestly (ADR-0007). This is an
+  // engine degradation, NEVER a reason to hand the customer "no matches".
+  if (!stayRes.ok) {
+    stay = fallbackStay(nights);
+    degraded = true;
+  }
 
   // 3. airfare — needs brief + route
   const airRes = await step<Record<string, unknown>>("airfare", "structure_and_band",
     `Eres el agente de tarifas de PIKA. Con la ruta elegida propone 2-3 estructuras de vuelo (aerolínea, conexión, duración típica) y una banda de precio ida-y-vuelta por persona en USD realista para fechas con 1-13 meses de anticipación. Marca todo como "indicative".
 Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","return":"...","duration":"...","stops":int}],"band_usd_pp":[low,high],"fare_brand":"...","bags":"...","confidence":0-1}.`,
     { brief, route }, traces, AGENT_TIMEOUT, onTrace);
-  const air = val(airRes) ?? {};
+  let air = val(airRes) ?? {};
+  // Airfare: agent failure => fall back to a wide indicative band (ADR-0007) so
+  // the quote completes honestly. "Agent ran ok but found nothing" stays a
+  // genuine no-match below, never masked by a fallback.
+  if (!airRes.ok) {
+    air = fallbackAir();
+    degraded = true;
+  }
 
   // 5 + 6 PARALLEL: landed (needs brief+air+stay) and risk (needs brief+route+air)
   const fx = { usd_mxn: 16.96, eur_mxn: 19.81, note: "bandera ago-2026, refrescar al emitir" };
@@ -138,11 +157,10 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
   ]);
   const landed = val(landedRes) ?? {};
   const risks = val(risksRes) ?? {};
-  // Were the agents that determine "is there any option" actually OK? If air or
-  // landed timed out and fell back to {}, that is a RETRY condition, not a
-  // genuine no-match — never tell the customer "no matches" when we just failed.
+  // airOk tells us whether the airfare agent actually ran (vs failed). If it
+  // ran fine and returned empty structures, that is a genuine no-match. If it
+  // failed, the fallback above reconstructs an honest band (degraded).
   const airOk = airRes.ok;
-  const landedOk = landedRes.ok;
 
   // ---- Deterministic landing cost (fail-closed money math) ----
   // The LLM is ~1/3 reliable at package arithmetic; never trust a flaky model
@@ -170,11 +188,9 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
   };
   const { data: quote, error: qerr } = await db.from("quotes").insert(quoteRow).select("id").single();
   if (qerr || !quote) throw new Error(`quote insert: ${qerr?.message}`);
-  // Recovery anchor: if the response stream dies mid-run (Netlify gateway,
-  // cold Lambda), the blocked message can still hand the visitor their quote.
-  if (clientIp) {
-    await db.from("trip_grants").update({ last_quote_id: quote.id }).eq("ip", clientIp);
-  }
+  // The recovery anchor (last_quote_id on the grant) is written by the route's
+  // commitRun() on SUCCESS only — never here, so a no-match/error never points a
+  // visitor at a broken quote.
 
   const stayRaw = stay as {
     hotel?: { nightly_eur?: number[] };
@@ -211,25 +227,23 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
 
   // Truthful outcome signals. "agent ok" is NOT enough: a truncated/empty LLM
   // parse returns {} but still reports ok. Gate on real content so we never
-  // mislabel a genuine route as "no matches".
-  const airFoundRoute = airOk && structures.length > 0;
-  const landedBuilt = landedOk && packages.length > 0;
+  // mislabel a genuine route as "no matches". A fallback-filled air/stay is a
+  // SUCCESS (degraded), never a no-match.
+  const airFoundRoute = structures.length > 0;
+  const landedBuilt = packages.length > 0;
 
   if (airFoundRoute && landedBuilt) {
-    // normal success — fall through to persist below
+    // normal success (or degraded) — fall through to persist below
+  } else if (!airFoundRoute && airOk) {
+    // air genuinely found nothing (agent ran fine, empty structures) => no-match
+    const noMatch: { reason: string; hint?: string } = {
+      reason: brief.destination
+        ? `No encontramos una estructura de vuelo viable para ${brief.destination} en esas fechas.`
+        : "No pudimos interpretar bien tu mensaje para armar una ruta.",
+      hint: "Prueba con una ruta más común, fechas más flexibles o quitando restricciones estrictas (como 'sin escalas en EUA').",
+    };
+    return { quoteId: "none", brief, route, air, stay, landed, risks, traces, noMatch };
   } else {
-    // Two failure classes, told apart honestly:
-    //  - we DID find flights but couldn't cost them (or an agent failed) => retry
-    //  - air genuinely found no route => recoverable "no match"
-    if (!airFoundRoute && !landedBuilt && airOk) {
-      const noMatch: { reason: string; hint?: string } = {
-        reason: brief.destination
-          ? `No encontramos una estructura de vuelo viable para ${brief.destination} en esas fechas.`
-          : "No pudimos interpretar bien tu mensaje para armar una ruta.",
-        hint: "Prueba con una ruta más común, fechas más flexibles o quitando restricciones estrictas (como 'sin escalas en EUA').",
-      };
-      return { quoteId: "none", brief, route, air, stay, landed, risks, traces, noMatch };
-    }
     throw new Error("engine_incomplete");
   }
 
@@ -246,7 +260,9 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
       total_usd: p.total_usd ?? 0,
       total_eur: p.total_eur ?? 0,
       confidence: "indicative",
-      caveats: p.caveats ?? [],
+      caveats: degraded
+        ? [...((p.caveats as string[]) ?? []), "Estimación amplia: un agente del motor no respondió; confirma la cifra con tu asesor."]
+        : ((p.caveats as string[]) ?? []),
       rank: label === "best_value" ? 1 : i + 2,
     }).select("id").single();
 
@@ -287,7 +303,35 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
     target: { route: `${quoteRow.origin}-${quoteRow.destination}`, band: (air as { band_usd_pp?: number[] }).band_usd_pp },
   });
 
-  return { quoteId: quote.id, brief, route, air, stay, landed, risks, traces };
+  return { quoteId: quote.id, brief, route, air, stay, landed, risks, traces, degraded };
+}
+
+/** Conservative indicative fallback for the airfare agent when it fails
+ *  (ADR-0007). A wide, honest band — always labeled estimate, never a fake
+ *  precise fare. Keeps a quote complete instead of handing the customer
+ *  "no matches" because one model call hiccuped. */
+function fallbackAir(): Record<string, unknown> {
+  return {
+    structures: [
+      { carrier: "Aerolínea principal con 1 conexión", via: "hub", outbound: "Salida (por confirmar)", return: "Regreso (por confirmar)", duration: "≈ 8–12 h", stops: 1 },
+      { carrier: "Aerolínea económica con 1 escala", via: "hub", outbound: "Salida (por confirmar)", return: "Regreso (por confirmar)", duration: "≈ 10–16 h", stops: 1 },
+    ],
+    band_usd_pp: [600, 1250],
+    fare_brand: "Economía (banda amplia)",
+    bags: "1x23kg (por confirmar)",
+    confidence: 0.4,
+  };
+}
+
+/** Conservative indicative fallback for the long-stay lodging agent (ADR-0007). */
+function fallbackStay(nights: number): Record<string, unknown> {
+  return {
+    nights,
+    hotel: { nightly_eur: [55, 95] },
+    apartment: { monthly_eur: [650, 1150], providers: ["Estudio amueblado / agencia local"], districts: ["Centro o zona segura"] },
+    verdict: nights > 21 ? "estudio o apartamento (más rentable)" : "hotel 3–4★",
+    confidence: 0.4,
+  };
 }
 
 function nightsBetween(a: string, b: string): number {

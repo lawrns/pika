@@ -34,7 +34,7 @@
       "routeType": "page",
       "response": "complete",
       "compute": "static",
-      "htmlSize": 17478,
+      "htmlSize": 17464,
       "experimentalBypassFor": [
         {
           "type": "header",
@@ -81,34 +81,6 @@
       "initialRevalidateSeconds": false,
       "srcRoute": "/favicon.ico",
       "dataRoute": null,
-      "allowHeader": [
-        "host",
-        "x-matched-path",
-        "x-prerender-revalidate",
-        "x-prerender-revalidate-if-generated",
-        "x-next-revalidated-tags",
-        "x-next-revalidate-tag-token"
-      ]
-    },
-    "/precios": {
-      "routeType": "page",
-      "response": "complete",
-      "compute": "static",
-      "htmlSize": 56867,
-      "experimentalBypassFor": [
-        {
-          "type": "header",
-          "key": "next-action"
-        },
-        {
-          "type": "header",
-          "key": "content-type",
-          "value": "multipart/form-data;.*"
-        }
-      ],
-      "initialRevalidateSeconds": false,
-      "srcRoute": "/precios",
-      "dataRoute": "/precios.rsc",
       "allowHeader": [
         "host",
         "x-matched-path",

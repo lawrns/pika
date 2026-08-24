@@ -321,8 +321,8 @@ export default function Home() {
               <span className="en">The engine behind your agency, not another competitor.</span>
             </h3>
             <p style={{ color: "var(--muted)", fontSize: "var(--fs-140)", margin: "0 0 16px" }}>
-              <span className="es">Conecta tu WhatsApp y correo. PIKA investiga y arma el dossier con tu marca; tu asesor aprueba y envía. De horas a minutos, con margen transparente ×4 sobre costo.</span>
-              <span className="en">Connect your WhatsApp and email. PIKA researches and builds the dossier with your brand; your advisor approves and sends. From hours to minutes, with transparent 4x margin over cost.</span>
+              <span className="es">Conecta tu WhatsApp y correo. PIKA investiga y arma el dossier con tu marca; tu asesor aprueba y envía. De horas a minutos. Te cobramos ×4 sobre nuestro costo por cotización — el margen del viaje es 100% tuyo.</span>
+              <span className="en">Connect your WhatsApp and email. PIKA researches and builds the dossier with your brand; your advisor approves and sends. From hours to minutes. We charge 4x over our cost per quote — the trip margin is 100% yours.</span>
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <Link href="/agencias" className="btn ghost">

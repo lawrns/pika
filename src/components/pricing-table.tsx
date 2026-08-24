@@ -1,20 +1,19 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { track } from "@/components/posthog-provider";
 
-/* Pricing toggle: monthly vs annual (2 months free) */
+/* Pricing: per-active-asesor seat + per-quote overage (ADR-0004).
+ * COGS per quote is measured (ADR-0008 honesty): ≈ $0.55 LLM + $0.10 egress/infra
+ * amortized = $0.65. The quote-usage overage is priced at exactly ×4 → $2.60.
+ * The monthly fee covers platform infrastructure (≈$60/mo), support with SLA,
+ * white-label dossiers, and model improvement — a value price, not cost-plus. */
 export default function PricingTable({ cogs }: { cogs: { llmPerQuoteUsd: number; infraPerMonthUsd: number; targetMarginX: number } }) {
   const [annual, setAnnual] = useState(true);
-  const priceOf = (monthlyUsd: number, seatsNote?: string) => {
-    const m = monthlyUsd;
-    const a = Math.round(m * (10 / 12));
-    return { m, a };
-  };
 
-  // COGS per quote ≈ LLM tokens + browsing + infra amortized. We price engine work at 400% markup on measured cost.
-  // Measured: ~$0.55 LLM + ~$0.10 egress/infra per quote → ~$0.65 COGS → list $3.25/quote equivalent inside tiers.
-  const cogsPerQuote = cogs.llmPerQuoteUsd + 0.1;
-  const markedUpQuoteValue = Math.round(cogs.llmPerQuoteUsd * cogs.targetMarginX * 100) / 100; // ≈ $2.20 → rounded tier value
+  const cogsPerQuote = cogs.llmPerQuoteUsd + 0.1; // ≈ $0.65
+  const overageQuote = Math.round(cogsPerQuote * cogs.targetMarginX * 100) / 100; // $2.60 (exact ×4)
+  const infraMonth = cogs.infraPerMonthUsd; // $60/mo
 
   const tiers = [
     {
@@ -23,11 +22,11 @@ export default function PricingTable({ cogs }: { cogs: { llmPerQuoteUsd: number;
       m: 149,
       featured: false,
       features: [
-        `≈ ${Math.floor(45)} cotizaciones/mes incluidas`,
+        "3 asesores activos incluidos",
+        "45 cotizaciones/mes incluidas",
         "Motor completo (6 agentes)",
-        "Dossier de cliente con marca propia",
+        "Dossier de cliente con tu marca",
         "Grafo de decisiones · corredor base",
-        `COGS por cotización ≈ $${cogs.llmPerQuoteUsd.toFixed(2)} → valor $${markedUpQuoteValue.toFixed(2)} (x${cogs.targetMarginX})`,
         "Soporte <4 h",
       ],
     },
@@ -37,7 +36,8 @@ export default function PricingTable({ cogs }: { cogs: { llmPerQuoteUsd: number;
       m: 449,
       featured: true,
       features: [
-        "Cotizaciones ilimitadas justas*",
+        "15 asesores activos incluidos",
+        "600 cotizaciones/mes (uso justo)",
         "Todo lo de Despegue +",
         "Monitoreo de precio automático",
         "Alertas WhatsApp al cliente final",
@@ -52,8 +52,9 @@ export default function PricingTable({ cogs }: { cogs: { llmPerQuoteUsd: number;
       m: 1199,
       featured: false,
       features: [
+        "Asesores ilimitados",
         "Volumen alto con rate-limit dedicado",
-        "Modelo fine-tuned por corredor**",
+        "Modelo fine-tuned por corredor",
         "SSO + auditoría + retención configurable",
         "Advisor OS white-label",
         "Onboarding en sitio",
@@ -61,6 +62,8 @@ export default function PricingTable({ cogs }: { cogs: { llmPerQuoteUsd: number;
       ],
     },
   ];
+
+  const seatOverage = 30;
 
   return (
     <div>
@@ -85,7 +88,12 @@ export default function PricingTable({ cogs }: { cogs: { llmPerQuoteUsd: number;
               {t.features.map((f) => (<li key={f}>{f}</li>))}
             </ul>
             <div style={{ marginTop: "auto" }}>
-              <Link href="/#consola" className={`btn ${t.featured ? "" : "ghost"}`} style={{ width: "100%" }}>
+              <Link
+                href="/#consola"
+                className={`btn ${t.featured ? "" : "ghost"}`}
+                style={{ width: "100%" }}
+                onClick={() => track("tier_selected", { tier: t.name })}
+              >
                 Empezar con {t.name}
               </Link>
             </div>
@@ -93,7 +101,10 @@ export default function PricingTable({ cogs }: { cogs: { llmPerQuoteUsd: number;
         ))}
       </div>
       <p style={{ fontSize: "var(--fs-115)", color: "var(--muted)", marginTop: 18, lineHeight: 1.6 }}>
-        * Uso justo: 600 cotizaciones/mes; excedentes a ${markedUpQuoteValue.toFixed(2)}/cotización (markup x{cogs.targetMarginX} sobre COGS medido).
+        * Uso justo en Corredor: 600 cotizaciones/mes. Excedentes a ${overageQuote.toFixed(2)}/cotización
+        (×{cogs.targetMarginX} sobre costo medido de ~{cogsPerQuote.toFixed(2)} — LLM + egress).{" "}
+        Asiento de asesor adicional: ${seatOverage}/mes. El fee mensual cubre infraestructura de plataforma
+        (~${infraMonth}/mes), soporte con SLA y dossiers de marca propia. Tu margen de venta es 100% tuyo — PIKA nunca lo toca.
         {" "}** Fine-tuning disponible tras 500+ trazas del corredor. Precios en USD; facturación MXN disponible. IVA no incluido.
       </p>
     </div>);

@@ -1,6 +1,6 @@
 import { runEngine } from "@/lib/engine/run";
 import type { Trace } from "@/lib/engine/llm";
-import { checkAndRecordRun, extractIp } from "@/lib/guardrail";
+import { checkRun, commitRun, extractIp } from "@/lib/guardrail";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
  *  then an explicit terminal event so the client NEVER has to guess:
  *    - {type:"done", quoteId}            → success, navigate
  *    - {type:"no_match", reason, hint}   → recoverable no match, offer alternatives
+ *    - {type:"blocked", reason, quoteId} → free tier exhausted / invalid code
  *    - {type:"timeout"}                  → engine exceeded budget (cold Lambda)
  *    - {type:"error", error}             → real failure
  *  A hard watchdog races the engine so a killed Lambda surfaces as "timeout"
@@ -26,18 +27,17 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ error: "message too short" }), { status: 400 });
   }
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
-  // Denied BEFORE any LLM work (R5: never destroy started customer work).
-  // Stream shape: a blocked request is an explicit terminal NDJSON event so the
-  // console can render the unlock UX without breaking the streaming protocol.
-  const g = await checkAndRecordRun(
-    req,
-    typeof body.code === "string" ? body.code : undefined
-  );
+  // Read-only gate (ADR-0005): a failed run must never consume the allowance.
+  const code = typeof body.code === "string" ? body.code : undefined;
+  const g = await checkRun(req, code);
   if (!g.ok) {
+    // Stream shape: a blocked request is an explicit terminal NDJSON event so the
+    // console can render the unlock UX without breaking the streaming protocol.
     const enc0 = new TextEncoder();
+    const lastQuoteId = "lastQuoteId" in g ? g.lastQuoteId : undefined;
     const blockedStream = new ReadableStream({
       start(c) {
-        c.enqueue(enc0.encode(JSON.stringify({ type: "blocked", reason: g.reason, ...(g.reason === "free_used" && g.lastQuoteId ? { quoteId: g.lastQuoteId } : {}) }) + "\n"));
+        c.enqueue(enc0.encode(JSON.stringify({ type: "blocked", reason: g.reason, ...(g.reason === "free_used" && lastQuoteId ? { quoteId: lastQuoteId } : {}) }) + "\n"));
         c.enqueue(enc0.encode(JSON.stringify({ type: "eof" }) + "\n"));
         c.close();
       },
@@ -52,8 +52,8 @@ export async function POST(req: Request) {
   let finished = false;
   const stream = new ReadableStream({
     async start(controller) {
-      let readyQuoteId: string | null = null;
       const send = (obj: unknown) => { if (!closed) controller.enqueue(enc.encode(JSON.stringify(obj) + "\n")); };
+      let readyQuoteId: string | null = null;
       const keepalive = setInterval(() => {
         if (!finished) send(readyQuoteId ? { type: "tick", t: Date.now(), quoteId: readyQuoteId } : { type: "tick", t: Date.now() });
       }, 6000);
@@ -70,7 +70,9 @@ export async function POST(req: Request) {
         if (res.noMatch) {
           end({ type: "no_match", reason: res.noMatch.reason, hint: res.noMatch.hint });
         } else {
-          end({ type: "done", quoteId: res.quoteId, ms: Date.now() - t0 });
+          // Only a produced quote consumes the free trip / code seat (ADR-0005).
+          await commitRun(req, { free: g.free, code: g.code, quoteId: res.quoteId });
+          end({ type: "done", quoteId: res.quoteId, degraded: res.degraded ?? false, ms: Date.now() - t0 });
         }
       })();
 

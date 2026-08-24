@@ -40,8 +40,8 @@ const faqs = [
   {
     qEs: '¿Qué incluye el fee mensual vs el uso?',
     qEn: 'What does the monthly fee include vs usage?',
-    aEs: 'El fee mensual cubre la infraestructura de plataforma, soporte con SLA garantizado, dossiers con tu marca propia y una bolsa base de cotizaciones al mes. Si tu volumen supera la cuota incluida, el excedente se cobra por consumo real con un markup transparente de ×4 sobre costo medido ($2.20 USD por cotización). Nunca te cobraremos por investigaciones o búsquedas que no se hayan ejecutado.',
-    aEn: 'The monthly fee covers platform infrastructure, SLA-backed support, white-label branded dossiers, and a base monthly quotation allowance. If your volume exceeds the included quota, additional volume is billed by actual usage at a transparent ×4 markup on measured cost ($2.20 USD per quote). You are never charged for research or queries that were not executed.',
+    aEs: 'El fee mensual cubre la infraestructura de plataforma, soporte con SLA garantizado, dossiers con tu marca propia y una bolsa base de cotizaciones al mes. Si tu volumen supera la cuota incluida, el excedente se cobra por consumo real con un markup transparente de ×4 sobre costo medido ($2.60 USD por cotización). Nunca te cobraremos por investigaciones o búsquedas que no se hayan ejecutado.',
+    aEn: 'The monthly fee covers platform infrastructure, SLA-backed support, white-label branded dossiers, and a base monthly quotation allowance. If your volume exceeds the included quota, additional volume is billed by actual usage at a transparent ×4 markup on measured cost ($2.60 USD per quote). You are never charged for research or queries that were not executed.',
   },
 ];
 
@@ -58,9 +58,9 @@ export default function Precios() {
           <p className="lead" style={{ margin: "0 auto", color: "var(--cream-muted)" }}>
             <span className="es">PIKA es la infraestructura de cotización para agencias de viajes mexicanas:
             seis agentes investigan, verifican y arman el dossier de tu cliente en minutos.
-            Tú vendes y cierras. Precio transparente, margen transparente.</span><span className="en">PIKA is the quoting infrastructure for Mexican travel agencies:
+            Tú vendes y cierras. Precio transparente; tu margen de venta, 100% tuyo.</span><span className="en">PIKA is the quoting infrastructure for Mexican travel agencies:
             six agents research, verify and build your client&apos;s dossier in minutes.
-            You sell and close. Transparent price, transparent margin.</span>
+            You sell and close. Transparent price; your sale margin is 100% yours.</span>
           </p>
         </div>
       </section>
@@ -90,14 +90,14 @@ export default function Precios() {
             </thead>
             <tbody>
               <tr>
-                <td><span className="es">Investigación por cotización (6 agentes del motor en paralelo)</span><span className="en">Research per quote (6 parallel engine agents)</span></td>
-                <td className="num mono">≈ $0.55</td>
-                <td className="num mono">$2.20</td>
+                <td><span className="es">Investigación + egreso por cotización (6 agentes del motor en paralelo)</span><span className="en">Research + egress per quote (6 parallel engine agents)</span></td>
+                <td className="num mono">≈ $0.65</td>
+                <td className="num mono">$2.60</td>
               </tr>
               <tr>
-                <td><span className="es">Egreso + infraestructura por cotización</span><span className="en">Egress + infrastructure per quote</span></td>
-                <td className="num mono">≈ $0.10</td>
-                <td className="num mono"><span className="es">incluido</span><span className="en">included</span></td>
+                <td><span className="es">Infraestructura de plataforma (mensual)</span><span className="en">Platform infrastructure (monthly)</span></td>
+                <td className="num mono">≈ $60/mes</td>
+                <td className="num mono"><span className="es">incluido en el fee</span><span className="en">included in the fee</span></td>
               </tr>
               <tr>
                 <td><span className="es">Monitoreo de precio (cron, 1 opción activa)</span><span className="en">Price monitoring (cron, 1 active option)</span></td>
@@ -107,14 +107,12 @@ export default function Precios() {
             </tbody>
           </table>
           <p style={{ fontSize: "var(--fs-125)", color: "var(--muted)", marginBottom: 0 }}>
-            <span className="es">
-              El fee mensual cubre plataforma, soporte, SLA y mejora continua del modelo.
-              Los excedentes de volumen se cobran solo por uso real, al mismo markup ×4 —
-              nunca te cobramos investigación que no se ejecutó.
-            </span>
+            <span className="es">El fee mensual cubre plataforma, soporte, SLA y mejora continua del modelo.
+            Los excedentes de volumen se cobran solo por uso real, al mismo markup ×4 ($2.60 sobre ~$0.65 de costo medido) —
+            nunca te cobramos investigación que no se ejecutó.</span>
             <span className="en">
               The monthly fee covers platform, support, SLA, and continuous model improvement.
-              Volume overages are billed only on actual usage at the same 4× markup —
+              Volume overages are billed only on actual usage at the same 4× markup ($2.60 on ~$0.65 measured cost) —
               we never charge for research that did not run.
             </span>
           </p>

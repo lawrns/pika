@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { track } from "@/components/posthog-provider";
 
 const AGENTS = [
   ["brief", "leyendo el mensaje"],
@@ -48,7 +49,11 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
   const [timings, setTimings] = useState<(number | null)[]>(AGENTS.map(() => null));
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
   const [code, setCode] = useState("");
-  const [codeErr, setCodeErr] = useState<string | null>(null);
+  // B2C lead handoff (ADR-0005): a traveler who hit the free cap reaches a human.
+  const [leadWhatsapp, setLeadWhatsapp] = useState("");
+  const [leadMessage, setLeadMessage] = useState("");
+  const [leadSent, setLeadSent] = useState(false);
+  const [leadErr, setLeadErr] = useState<string | null>(null);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
 
@@ -70,6 +75,8 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
     setPhase({ status: "running", done: AGENTS.map(() => false), active: 0 });
     setTimings(AGENTS.map(() => null));
     endWatchdog();
+    track("free_quote_started", { hasCode: Boolean(withCode) });
+    if (withCode) track("code_requested");
 
     try {
       const res = await fetch("/api/engine/stream", {
@@ -108,13 +115,15 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
             }
           } else if (ev.type === "done") {
             terminal = { kind: "success", quoteId: String(ev.quoteId ?? seenQuoteId ?? "") };
-          } else if (ev.type === "tick" && typeof ev.quoteId === "string" && ev.quoteId) {
-            // engine persisted the quote — remember it in case the stream dies
-            seenQuoteId = ev.quoteId;
+            track("free_quote_done", { quoteId: terminal.quoteId, degraded: Boolean(ev.degraded) });
+            if (ev.degraded) track("engine_degraded", { quoteId: terminal.quoteId });
           } else if (ev.type === "no_match") {
             terminal = { kind: "no_match", reason: String(ev.reason ?? ""), hint: (ev.hint as string) || undefined };
           } else if (ev.type === "blocked") {
             terminal = { kind: "blocked", reason: String(ev.reason ?? ""), quoteId: typeof ev.quoteId === "string" ? ev.quoteId : undefined };
+            track("free_quote_blocked", { reason: terminal.reason });
+          } else if (ev.type === "tick" && typeof ev.quoteId === "string" && ev.quoteId) {
+            seenQuoteId = ev.quoteId;
           } else if (ev.type === "timeout") {
             terminal = { kind: "timeout" };
           } else if (ev.type === "error") {
@@ -129,8 +138,6 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
       if (terminal.kind === "success" && terminal.quoteId) {
         setTimeout(() => router.push(`/quote/${terminal.quoteId}`), 600);
       } else if (terminal.kind === "timeout" && seenQuoteId) {
-        // Stream was cut after the quote was saved (gateway cut / cold lambda).
-        // The work is done — send the visitor to their quote instead of an error.
         setTimeout(() => router.push(`/quote/${seenQuoteId}`), 400);
       } else {
         setOutcome(terminal);
@@ -140,6 +147,24 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
       const m = String(e instanceof Error ? e.message : e);
       setOutcome(m === "engine_down" ? { kind: "error", msg: "El motor no respondió. Es un problema temporal — reinténtalo en un momento." } : friendlyErr(m));
       setPhase((p) => ({ ...p, status: "idle" }));
+    }
+  }
+
+  async function submitLead() {
+    setLeadErr(null);
+    if (!leadWhatsapp && !leadMessage) { setLeadErr("Cuéntanos cómo contactarte (WhatsApp) o a dónde quieres ir."); return; }
+    const quoteId = (outcome as { quoteId?: string }).quoteId;
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ whatsapp: leadWhatsapp, destination: message, message: leadMessage || "Quiero que un asesor termine mi cotización.", quoteId: quoteId || undefined }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setLeadSent(true);
+      track("agency_inquiry", { channel: "blocked_panel" });
+    } catch {
+      setLeadErr("No pudimos enviar tu solicitud. Intenta de nuevo o escríbenos por WhatsApp.");
     }
   }
 
@@ -166,10 +191,10 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
 
   return (
     <div className="console">
-      <label htmlFor="traza-msg" style={{ display: "block", fontSize: "var(--fs-11)", letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--cream-muted)", marginBottom: 8 }}>
+      <label htmlFor="pika-msg" style={{ display: "block", fontSize: "var(--fs-11)", letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--cream-muted)", marginBottom: 8 }}>
         Tu viaje en una frase
       </label>
-      <textarea id="traza-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={3} disabled={running} />
+      <textarea id="pika-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={3} disabled={running} />
       <div className="chips-row">
         {EXAMPLES.map((x) => (
           <button key={x} className="chip-btn" disabled={running} onClick={() => setMessage(x)}>{x.split(",")[0]}…</button>
@@ -191,61 +216,87 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
             <span className="es">Tu viaje gratis ya voló ✈️</span>
             <span className="en">Your free trip already flew ✈️</span>
           </div>
-          <p style={{ margin: "0 0 12px", fontSize: 13.5, color: "rgba(255,255,255,.82)" }}>
-            <span className="es">
-              Incluye una cotización gratis por conexión. Si ya la usaste y vienes de una agencia
-              o plan PIKA, desbloquea cotizaciones ilimitadas con tu código de acceso.
-            </span>
-            <span className="en">
-              One free quote per connection. Already used it? Agencies and PIKA plans unlock
-              unlimited quotes with an access code.
-            </span>
-          </p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <input
-              value={code}
-              onChange={(e) => { setCode(e.target.value); setCodeErr(null); }}
-              placeholder="PIKA-XXXX-XXXX"
-              aria-label="Código de acceso"
-              disabled={running}
-              style={{
-                padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.25)",
-                background: "rgba(255,255,255,.06)", color: "var(--white)",
-                fontFamily: "var(--font-mono), monospace", fontSize: 13, minWidth: 190,
-              }}
-            />
-            <button
-              className="btn lime sm"
-              disabled={running || code.trim().length < 4}
-              onClick={() => run(undefined, code.trim())}
-            >
-              Desbloquear
-            </button>
-          </div>
-          {codeErr && <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>{codeErr}</p>}
-          {outcome.reason === "invalid_code" && (
-            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>
-              Ese código no es válido o ya no está activo. Verifica con tu asesor.
-            </p>
-          )}
-          {outcome.reason === "code_exhausted" && (
-            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>
-              Este código llegó a su límite de conexiones. Pide uno nuevo a tu asesor.
-            </p>
-          )}
-          {outcome.reason === "rate_limited" && (
-            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>
-              Demasiados intentos de código desde tu conexión. Espera una hora y vuelve a intentar.
-            </p>
-          )}
-          {outcome.kind === "blocked" && outcome.quoteId && (
-            <div style={{ marginTop: 12 }}>
+          {outcome.quoteId ? (
+            <div style={{ margin: "6px 0 12px" }}>
               <a href={`/quote/${outcome.quoteId}`} className="btn lime sm">
                 <span className="es">Abrir la cotización que ya generamos</span>
                 <span className="en">Open the quote we already built</span> ←
               </a>
             </div>
+          ) : null}
+          <p style={{ margin: "0 0 12px", fontSize: 13.5, color: "rgba(255,255,255,.82)" }}>
+            <span className="es">
+              Incluye una cotización gratis por conexión. ¿Quieres que un asesor la termine
+              y la haga reservable? Déjanos tu contacto y un asesor de una agencia afiliada
+              te alcanza. También puedes desbloquear cotizaciones ilimitadas con el código
+              de tu agencia.
+            </span>
+            <span className="en">
+              One free quote per connection. Want a human advisor to finish it and make it
+              bookable? Leave your contact and an affiliated-agency advisor will reach out.
+              Agency customers can unlock unlimited quotes with their code.
+            </span>
+          </p>
+
+          {/* PRIMARY: human advisor lead handoff (ADR-0005) */}
+          {leadSent ? (
+            <div style={{ padding: 12, borderRadius: 10, background: "rgba(89,201,127,.12)", border: "1px solid rgba(89,201,127,.4)", color: "#b9e6c7", fontSize: 13.5 }}>
+              <span className="es">¡Listo! Un asesor te contacta en breve.</span>
+              <span className="en">Done — an advisor will reach out shortly.</span>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 8, marginBottom: 6 }}>
+              <input
+                value={leadWhatsapp}
+                onChange={(e) => setLeadWhatsapp(e.target.value)}
+                placeholder="Tu WhatsApp (opcional)"
+                aria-label="WhatsApp"
+                disabled={running}
+                style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.06)", color: "var(--white)", fontSize: 13 }}
+              />
+              <input
+                value={leadMessage}
+                onChange={(e) => setLeadMessage(e.target.value)}
+                placeholder="¿A dónde quieres ir o qué necesitas ajustar?"
+                aria-label="Destino o ajuste"
+                disabled={running}
+                style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.06)", color: "var(--white)", fontSize: 13 }}
+              />
+              <button className="btn lime" disabled={running} onClick={submitLead}>
+                <span className="es">Quiero que un asesor lo termine</span>
+                <span className="en">Have an advisor finish it</span>
+              </button>
+              {leadErr && <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#ffb39d" }}>{leadErr}</p>}
+            </div>
           )}
+
+          {/* SECONDARY: agency code unlock */}
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.12)" }}>
+            <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.6)", marginBottom: 8 }}>
+              <span className="es">¿Eres una agencia? Usa tu código de acceso.</span>
+              <span className="en">Agency customer? Use your access code.</span>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="PIKA-XXXX-XXXX"
+                aria-label="Código de acceso"
+                disabled={running}
+                style={{
+                  padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.25)",
+                  background: "rgba(255,255,255,.06)", color: "var(--white)",
+                  fontFamily: "var(--font-mono), monospace", fontSize: 13, minWidth: 190,
+                }}
+              />
+              <button className="btn ghost on-dark sm" disabled={running || code.trim().length < 4} onClick={() => run(undefined, code.trim())}>
+                Desbloquear
+              </button>
+            </div>
+            {outcome.reason === "invalid_code" && <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>Ese código no es válido o ya no está activo. Verifica con tu asesor.</p>}
+            {outcome.reason === "code_exhausted" && <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>Este código llegó a su límite de conexiones. Pide uno nuevo a tu asesor.</p>}
+            {outcome.reason === "rate_limited" && <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#ffb39d" }}>Demasiados intentos de código desde tu conexión. Espera una hora y vuelve a intentar.</p>}
+          </div>
           {humanWhatsapp && (
             <a href={`https://wa.me/${humanWhatsapp}?text=${encodeURIComponent("Hola, quiero un código de acceso PIKA para cotizar.")}`} target="_blank" rel="noopener noreferrer" className="btn ghost on-dark" style={{ marginTop: 12 }}>
               <span className="es">Pedir un código por WhatsApp</span><span className="en">Request a code on WhatsApp</span> ←
@@ -263,7 +314,6 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
           {outcome.hint && <p style={{ margin: 0, fontSize: 12.5, color: "rgba(255,255,255,.62)" }}>{outcome.hint}</p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
             <button className="chip-btn" onClick={() => run(stripEuConstraint(message))} disabled={running}>
-              {/* keep the quote data; relax the EUA constraint */}
               <span className="es">Quitar EUA si es posible</span><span className="en">Allow US if needed</span>
             </button>
             <button className="chip-btn" onClick={() => run(broadenDates(message))} disabled={running}>
