@@ -293,7 +293,8 @@ html.js .reveal.in { opacity: 1; transform: none; }
 /* ---------- misc ---------- */
 .bigcard { position: relative; overflow: hidden; border-radius: var(--radius); padding: 22px; min-height: 230px; color: #fff; }
 .bigcard.c-blue { background: var(--blue); }
-.bigcard.c-orange { background: var(--orange); }
+.bigcard.c-orange { background: var(--orange); color: var(--night); }
+.bigcard.c-orange .mono { color: var(--night); }
 .bigcard.c-lime { background: var(--lime); color: var(--night); }
 .bigcard::after { content: ""; position: absolute; width: 150px; height: 150px; border: 1px solid currentColor; opacity: 0.15; border-radius: 50%; right: -60px; top: -60px; box-shadow: 0 0 0 28px currentColor; }
 .bigcard h3 { margin: 58px 0 8px; font-size: 21px; letter-spacing: -0.03em; }
