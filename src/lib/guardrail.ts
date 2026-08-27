@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { supabaseAdmin } from "@/lib/supabase";
 
 /** PIKA free-trier guardrail — the single choke point for engine access.
  *
@@ -56,11 +56,7 @@ function rateLimited(ip: string): boolean {
 }
 
 function db() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE!,
-    { auth: { persistSession: false } }
-  );
+  return supabaseAdmin();
 }
 
 /** READ-ONLY gate. Does not mutate anything — a failed engine run must never

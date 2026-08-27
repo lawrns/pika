@@ -3,7 +3,7 @@ import { Hero, Band, Closing } from "@/components/page-shell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "PIKA · El motor — seis agentes, una decisión", description: "Pipeline de seis agentes sobre DeepSeek: brief, rutas, tarifas, estadía larga, costo total y riesgo. Cada paso auditado." };
+export const metadata = { title: "PIKA · El motor — seis agentes, una decisión", description: "Pipeline de seis agentes: brief, rutas, tarifas, estadía larga, costo total y riesgo. Cada paso auditado." };
 
 const AGENTS: { n: string; name: string; body: string }[] = [
   { n: "01", name: "Brief", body: "Convierte tu mensaje en restricciones estructuradas: pax, fechas, presupuesto, equipaje, flexibilidad." },
@@ -20,7 +20,7 @@ export default function Motor() {
       <Hero
         kicker="El motor"
         title={<>Seis agentes. <em>Una decisión.</em></>}
-        lead="Pipeline en paralelo sobre DeepSeek (OpenRouter). Cada paso queda registrado en el grafo de decisiones."
+        lead="Pipeline en paralelo. Cada paso queda registrado en el grafo de decisiones."
         stats={[
           { value: "6", label: "agentes en paralelo" },
           { value: "≈50s", label: "de corrida promedio" },

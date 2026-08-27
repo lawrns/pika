@@ -8,14 +8,27 @@ export const dynamic = "force-dynamic";
 
 export default async function Agencias() {
   const db = supabaseAdmin();
-  const [{ count: quoteCount }, { data: traces }, { data: quotes }] = await Promise.all([
-    db.from("quotes").select("id", { count: "exact", head: true }),
-    db.from("decision_traces").select("id", { count: "exact", head: true }),
-    db.from("quotes").select("created_at, origin, destination").order("created_at", { ascending: false }).limit(5),
-  ]);
-  const avgMs = await db.from("decision_traces").select("duration_ms");
-  const msList = (avgMs.data ?? []).map((r) => r.duration_ms ?? 0);
-  const medianMs = msList.length ? msList.sort((a, b) => a - b)[Math.floor(msList.length / 2)] : null;
+  let quoteCount: number | null = 0;
+  let traceCount: number | null = 0;
+  let quotes: { created_at: string; origin: string; destination: string }[] | null = [];
+  let medianMs: number | null = null;
+  try {
+    const [q, t, recent] = await Promise.all([
+      db.from("quotes").select("id", { count: "exact", head: true }),
+      db.from("decision_traces").select("id", { count: "exact", head: true }),
+      db.from("quotes").select("created_at, origin, destination").order("created_at", { ascending: false }).limit(5),
+    ]);
+    quoteCount = q.count;
+    traceCount = t.count;
+    quotes = recent.data;
+    const avgMs = await db.from("decision_traces").select("duration_ms");
+    const msList = (avgMs.data ?? []).map((r) => r.duration_ms ?? 0);
+    medianMs = msList.length ? msList.sort((a, b) => a - b)[Math.floor(msList.length / 2)] : null;
+  } catch {
+    quoteCount = 0;
+    traceCount = 0;
+    quotes = [];
+  }
 
   return (
     <main>
@@ -25,7 +38,7 @@ export default async function Agencias() {
         lead="Conecta WhatsApp y correo de tu agencia. PIKA investiga, verifica y arma el dossier con tu marca. Tu asesor revisa, ajusta y envía. De horas a minutos, sin contratar más personal."
         stats={[
           { value: String(quoteCount ?? 0), label: "cotizaciones en el grafo" },
-          { value: String(traces?.length ?? 0), label: "pasos de agentes auditados" },
+          { value: String(traceCount ?? 0), label: "pasos de agentes auditados" },
           { value: medianMs ? `${(medianMs / 1000).toFixed(1)}s` : "—", label: "mediana por agente" },
         ]}
       />

@@ -101,8 +101,8 @@ export default function Home() {
           <span className="en">Write it as you would tell an advisor.</span>
         </h2>
         <p className="lead reveal" data-d="100" style={{ marginBottom: 24 }}>
-          <span className="es">Corre el pipeline real (DeepSeek vía OpenRouter): brief → ruta → tarifas → estadía → costo total → riesgo. Todo queda auditado en la base.</span>
-          <span className="en">Run the real pipeline (DeepSeek via OpenRouter): brief → route → airfare → stay → total cost → risk. Everything is audited in the database.</span>
+          <span className="es">Corre el pipeline real: brief → ruta → tarifas → estadía → costo total → riesgo. Cada paso queda auditado.</span>
+                        <span className="en">Run the real pipeline: brief → route → airfare → stay → total cost → risk. Every step is audited.</span>
         </p>
         <div className="reveal" data-d="140"><EngineConsole humanWhatsapp="5216141234567" /></div>
       </section>

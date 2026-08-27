@@ -206,7 +206,7 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
           {running ? "Investigando…" : outcome.kind === "timeout" || outcome.kind === "error" || outcome.kind === "no_match" ? "Reintentar" : "Cotiza tu viaje gratis"}
         </button>
         <span style={{ fontSize: "var(--fs-11)", color: "var(--cream-muted)" }}>
-          6 agentes · DeepSeek v4 flash vía OpenRouter · 1 cotización gratis por conexión
+          6 agentes · 1 cotización gratis por conexión
         </span>
       </div>
 

@@ -21,12 +21,11 @@ export default function SiteFooter() {
             <span className="footer-title">Confianza</span>
             <Link href="/producto">Evidencia</Link>
             <Link href="/demo-paris">Schengen 90 días</Link>
-            <a href="#">Aviso de privacidad</a>
+            <Link href="/aviso">Aviso de privacidad</Link>
           </div>
           <div className="footer-col">
             <span className="footer-title">Contacto</span>
             <a href="mailto:hola@pika.mx">hola@pika.mx</a>
-            <a href="#">WhatsApp</a>
           </div>
         </div>
         <div className="footer-bottom">
