@@ -81,18 +81,22 @@ export async function runEngine(
   const db = supabaseAdmin();
   const AGENT_TIMEOUT = 9000; // Netlify HTTP/2 gateway cuts ~40s; 3 waves × 9s + persist must fit
 
-  // 1. brief — must succeed; it defines everything
+  // 1. brief — LLM first; local parse fallback so a flake never kills the quote
   const briefRes = await step<Brief>(
     "brief", "parse_message",
     `Eres el agente de brief de PIKA. Convierte un mensaje de WhatsApp en un brief estructurado de viaje.
 Devuelve JSON: {"pax":int,"origin":"IATA o ciudad","destination":"IATA o ciudad","depart_date":"YYYY-MM-DD","return_date":"YYYY-MM-DD","trip_type":"leisure|family|business","constraints":["..."],"confidence":0-1}.
 Año actual: 2026. Si falta el año usa el próximo año lógico. Si falta un campo, infiere el más razonable y agrégalo a constraints como "asumido: X".`,
     { message }, traces, AGENT_TIMEOUT
-  ).then(async (r) => {
-    if (r.ok) return r;
-    throw new Error("brief_failed");
-  });
-  const brief = briefRes.result;
+  );
+  let brief: Brief;
+  let degraded = false;
+  if (briefRes.ok && briefRes.result.origin && briefRes.result.destination) {
+    brief = briefRes.result;
+  } else {
+    brief = fallbackBrief(message);
+    degraded = true;
+  }
   const nights = nightsBetween(brief.depart_date, brief.return_date);
 
   // 2 + 3 + 4 PARALLEL: route, lodging, airfare (airfare uses brief; route refines later)
@@ -113,7 +117,6 @@ Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","ret
   ]);
   const route = val(routeRes) ?? {};
   let stay = val(stayRes) ?? {};
-  let degraded = false;
   // Lodging: if the agent failed (empty/partial), fall back to a conservative
   // long-stay band so a quote still completes honestly (ADR-0007). This is an
   // engine degradation, NEVER a reason to hand the customer "no matches".
@@ -334,6 +337,37 @@ function fallbackStay(nights: number): Record<string, unknown> {
     hotel: { nightly_eur: [55, 95] },
     apartment: { monthly_eur: [650, 1150], providers: ["Estudio amueblado / agencia local"], districts: ["Centro o zona segura"] },
     verdict: nights > 21 ? "estudio o apartamento (más rentable)" : "hotel 3–4★",
+    confidence: 0.4,
+  };
+}
+
+function fallbackBrief(message: string): Brief {
+  const m = message;
+  const pax = /familia|family|4\b/i.test(m) ? 4 : /pareja|couple|2 adultos/i.test(m) ? 2 : 2;
+  const trip_type = /familia|family/i.test(m) ? "family" : "leisure";
+  const cityPair = m.match(/(?:de|from)\s+([A-Za-zÁÉÍÓÚáéíóúñÑ. ]+?)\s+a\s+([A-Za-zÁÉÍÓÚáéíóúñÑ. ]+?)(?:,|\.| del| from| el|$)/i);
+  const origin = (cityPair?.[1] || "MEX").trim().slice(0, 40);
+  const destination = (cityPair?.[2] || "MAD").trim().slice(0, 40);
+  const year = (m.match(/20(2[6-9]|3\d)/) || ["2026"])[0];
+  const months: Record<string, string> = {
+    enero: "01", febrero: "02", marzo: "03", abril: "04", mayo: "05", junio: "06",
+    julio: "07", agosto: "08", septiembre: "09", octubre: "10", noviembre: "11", diciembre: "12",
+    january: "01", february: "02", march: "03", april: "04", june: "06", july: "07",
+    august: "08", september: "09", october: "10", november: "11", december: "12",
+  };
+  let depart_date = `${year}-09-20`;
+  let return_date = `${year}-10-04`;
+  const dm = m.match(/del?\s+(\d{1,2})\s+al?\s+(\d{1,2})\s+de\s+([a-záéíóú]+)/i);
+  if (dm) {
+    const mo = months[dm[3].toLowerCase()];
+    if (mo) {
+      depart_date = `${year}-${mo}-${dm[1].padStart(2, "0")}`;
+      return_date = `${year}-${mo}-${dm[2].padStart(2, "0")}`;
+    }
+  }
+  return {
+    pax, origin, destination, depart_date, return_date, trip_type,
+    constraints: ["brief degradado: parseo local, confirma ciudades y fechas"],
     confidence: 0.4,
   };
 }
