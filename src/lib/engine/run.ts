@@ -52,12 +52,12 @@ async function step<T>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`${name} timed out`)), timeoutMs); });
   try {
-    const { result, trace } = await Promise.race([
+    const { result } = await Promise.race([
       runAgent<T>(name, action, system, payload, pushTrace),
       timeout,
     ]);
     return { ok: true, result };
-  } catch (e) {
+  } catch {
     return { ok: false, fallback: {} as T };
   } finally {
     clearTimeout(timer);
@@ -271,7 +271,7 @@ Devuelve JSON: {"transfer_risk":"low|medium|high","doc_checks":["..."],"season_n
   const { data: insertedOptions } = await db.from("quote_options").insert(optionRows).select("id, label");
 
   const evidenceRows: Record<string, unknown>[] = [];
-  for (const [i, p] of packages.entries()) {
+  for (const [i] of packages.entries()) {
     const opt = (insertedOptions ?? [])[i];
     if (!opt) continue;
     const optId = (opt as { id: string }).id;

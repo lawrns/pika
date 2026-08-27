@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import SiteNav from "@/components/site-nav";
-import SiteFooter from "@/components/site-footer";
 import Reveal from "@/components/reveal";
 import PostHogProvider from "@/components/posthog-provider";
 
@@ -36,18 +34,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
-      <head>
-        {/* Pre-paint gate: mark JS as present BEFORE first paint so the reveal
-            animation can run, but content is never hidden for no-JS/crawlers.
-            Inline + sync so there is no flash of hidden content. */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js');" }} />
-      </head>
+    <html lang="es" suppressHydrationWarning>
       <body className={`${fraunces.variable} ${inter.variable} ${plex.variable}`}>
         <PostHogProvider />
-        <SiteNav />
         {children}
-        <SiteFooter />
         <Reveal />
       </body>
     </html>

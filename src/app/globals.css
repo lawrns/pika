@@ -91,6 +91,7 @@ h1, h2, h3 { font-weight: 700; margin-top: 0; letter-spacing: -0.03em; }
   background: var(--ink); color: var(--paper);
   border-radius: 10px; padding: 11px 18px; font-size: 13.5px; font-weight: 600;
   font-family: inherit; text-decoration: none; border: 1px solid transparent; cursor: pointer;
+  min-height: 44px; min-width: 44px;
   transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
 }
 .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
@@ -282,7 +283,9 @@ footer.site a:hover { color: var(--lime); }
    animate on scroll. This guarantees a landing page is never a blank wall that
    "looks broken" and triggers a hard-refresh. */
 .reveal { opacity: 1; transform: none; }
-html.js .reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.55s ease, transform 0.55s ease; }
+/* Keep text fully opaque throughout motion: fading foregrounds through their
+   backgrounds creates transient WCAG contrast failures. Motion is positional. */
+html.js .reveal { opacity: 1; transform: translateY(12px); transition: transform 0.55s ease; }
 html.js .reveal.in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .reveal, html.js .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
@@ -292,11 +295,12 @@ html.js .reveal.in { opacity: 1; transform: none; }
 /* ---------- misc ---------- */
 .bigcard { position: relative; overflow: hidden; border-radius: var(--radius); padding: 22px; min-height: 230px; color: #fff; }
 .bigcard.c-blue { background: var(--blue); }
-.bigcard.c-orange { background: var(--orange); }
+.bigcard.c-orange { background: var(--orange); color: var(--night); }
+.bigcard.c-orange .mono { color: var(--night); }
 .bigcard.c-lime { background: var(--lime); color: var(--night); }
 .bigcard::after { content: ""; position: absolute; width: 150px; height: 150px; border: 1px solid currentColor; opacity: 0.15; border-radius: 50%; right: -60px; top: -60px; box-shadow: 0 0 0 28px currentColor; }
 .bigcard h3 { margin: 58px 0 8px; font-size: 21px; letter-spacing: -0.03em; }
-.bigcard p { margin: 0; font-size: 12.5px; opacity: 0.82; }
+.bigcard p { margin: 0; font-size: 13px; opacity: 0.95; }
 
 .imgband { position: relative; overflow: hidden; border-radius: var(--radius); }
 .imgband img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -315,13 +319,56 @@ html.js .reveal.in { opacity: 1; transform: none; }
 .toggle button { font: inherit; font-size: 12px; font-weight: 600; border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
 .toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
-/* numeric font-size tokens (generated) */
-:root{--fs-9:9.0px, --fs-95:95.0px, --fs-10:10.0px, --fs-105:10.5px, --fs-11:11.0px, --fs-115:11.5px, --fs-12:12.0px, --fs-125:12.5px, --fs-13:13.0px, --fs-135:13.5px, --fs-14:14.0px, --fs-17:17.0px, --fs-18:18.0px, --fs-19:19.0px, --fs-20:20.0px, --fs-22:22.0px, --fs-23:23.0px, --fs-24:24.0px, --fs-26:26.0px, --fs-27:27.0px, --fs-28:28.0px, --fs-30:30.0px, --fs-32:32.0px, --fs-34:34.0px, --fs-40:40.0px, --fs-42:42.0px}
+/* numeric font-size tokens (1/10 px scale: --fs-95 = 9.5px) */
+:root {
+  --fs-9: 9px;
+  --fs-95: 9.5px;
+  --fs-10: 10px;
+  --fs-100: 10px;
+  --fs-105: 10.5px;
+  --fs-11: 11px;
+  --fs-110: 11px;
+  --fs-115: 11.5px;
+  --fs-12: 12px;
+  --fs-120: 12px;
+  --fs-125: 12.5px;
+  --fs-13: 13px;
+  --fs-130: 13px;
+  --fs-135: 13.5px;
+  --fs-14: 14px;
+  --fs-140: 14px;
+  --fs-17: 17px;
+  --fs-18: 18px;
+  --fs-180: 18px;
+  --fs-19: 19px;
+  --fs-190: 19px;
+  --fs-20: 20px;
+  --fs-22: 22px;
+  --fs-220: 22px;
+  --fs-23: 23px;
+  --fs-230: 23px;
+  --fs-24: 24px;
+  --fs-240: 24px;
+  --fs-26: 26px;
+  --fs-260: 26px;
+  --fs-27: 27px;
+  --fs-28: 28px;
+  --fs-30: 30px;
+  --fs-32: 32px;
+  --fs-34: 34px;
+  --fs-40: 40px;
+  --fs-42: 42px;
+}
 
 /* a11y & polish additions */
 :target { scroll-margin-top: 76px; }
-.chip-btn, .toggle button { min-height: 34px; }
-.lang-toggle button, .lang-toggle button[aria-pressed] { min-height: 34px; }
+.chip-btn, .toggle button { min-height: 44px; }
+.lang-toggle button, .lang-toggle button[aria-pressed] { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .btn:hover, .card-hover:hover { transform: none; }
+}
 @media print {
   .nav, footer.site, .btn, .console, #consola { display: none !important; }
   body { background: #fff; color: #000; font-size: 12pt; }

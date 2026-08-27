@@ -79,7 +79,7 @@ export async function* runEngineStream(
     `Agente de costo total PIKA. 3 paquetes (lowest/best_value/smoothest) totales para todos los pax en MXN/USD/EUR con FX ${JSON.stringify(fx)}. Devuelve {"packages":[{"label":"","headline":"","total_mxn":int,"total_usd":int,"total_eur":int,"caveats":[]}],"confidence":0-1}.`,
     { brief, air, stay, fx }
   );
-  const risks = await step<Record<string, unknown>>(
+  await step<Record<string, unknown>>(
     "risk",
     `Agente de riesgo PIKA. Devuelve {"transfer_risk":"low|medium|high","doc_checks":[""],"season_notes":[""],"confidence":0-1}.`,
     { brief, route, air }

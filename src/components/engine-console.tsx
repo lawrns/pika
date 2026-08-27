@@ -180,13 +180,6 @@ export default function EngineConsole({ humanWhatsapp }: { humanWhatsapp?: strin
     return m;
   }
 
-  function resetForRetry(newMsg?: string) {
-    setOutcome({ kind: "idle" });
-    setPhase({ status: "idle", done: AGENTS.map(() => false), active: -1 });
-    setTimings(AGENTS.map(() => null));
-    if (newMsg) setMessage(newMsg);
-  }
-
   const running = phase.status === "running" || outcome.kind === "running";
 
   return (

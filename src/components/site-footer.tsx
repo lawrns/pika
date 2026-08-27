@@ -15,7 +15,7 @@ export default function SiteFooter() {
             <span className="footer-title">Empresa</span>
             <Link href="/agencias">Agencias</Link>
             <Link href="/precios">Precios</Link>
-
+            <Link href="/login">Entrar</Link>
           </div>
           <div className="footer-col">
             <span className="footer-title">Confianza</span>
