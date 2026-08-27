@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { AUTH_COOKIE_OPTIONS } from "./cookie-options";
 
 function url() {
-  return process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  return (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL)!;
 }
 function anon() {
   return process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;

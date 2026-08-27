@@ -13,7 +13,7 @@ function timedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respo
 }
 
 export function supabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const url = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL)!;
   const service = process.env.SUPABASE_SERVICE_ROLE!;
   return createClient(url, service, {
     auth: { persistSession: false },
