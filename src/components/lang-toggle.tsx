@@ -4,16 +4,17 @@ import { useEffect, useState } from "react";
 export default function LangToggle({ dark = false }: { dark?: boolean }) {
   const [lang, setLang] = useState<"es" | "en">("es");
   useEffect(() => {
-    const saved = localStorage.getItem("traza-lang") as "es" | "en" | null;
-    if (saved) {
-      setLang(saved);
-      document.documentElement.lang = saved;
+    const saved = window.localStorage.getItem("traza-lang");
+    if (saved === "es" || saved === "en") {
+      document.documentElement.setAttribute("lang", saved);
+      const id = requestAnimationFrame(() => setLang(saved));
+      return () => cancelAnimationFrame(id);
     }
   }, []);
   const set = (l: "es" | "en") => {
     setLang(l);
-    document.documentElement.lang = l;
-    localStorage.setItem("traza-lang", l);
+    document.documentElement.setAttribute("lang", l);
+    window.localStorage.setItem("traza-lang", l);
   };
   return (
     <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>

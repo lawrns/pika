@@ -1,6 +1,8 @@
 import { runEngine } from "@/lib/engine/run";
 import type { Trace } from "@/lib/engine/llm";
 import { checkRun, commitRun, extractIp } from "@/lib/guardrail";
+import { MAX_ENGINE_MESSAGE_CHARS, tooLongMessage } from "@/lib/viajaos/request-limits";
+import { forbidUnlessSameOrigin } from "@/lib/viajaos/origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -21,10 +23,15 @@ export const dynamic = "force-dynamic";
 const ENGINE_BUDGET_MS = 120000; // Netlify Pro sync now allows 300s; give the engine headroom
 
 export async function POST(req: Request) {
+  const denied = forbidUnlessSameOrigin(req);
+  if (denied) return denied;
   const body = await req.json().catch(() => ({}) as Record<string, unknown>);
   const message = typeof body.message === "string" ? body.message : "";
   if (!message || message.trim().length < 10) {
     return new Response(JSON.stringify({ error: "message too short" }), { status: 400 });
+  }
+  if (tooLongMessage(message) || message.length > MAX_ENGINE_MESSAGE_CHARS) {
+    return new Response(JSON.stringify({ error: "message too long" }), { status: 413 });
   }
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
   // Read-only gate (ADR-0005): a failed run must never consume the allowance.

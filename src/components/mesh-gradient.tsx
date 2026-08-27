@@ -47,7 +47,9 @@ export function MeshGradient({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const paramsRef = useRef({ speed, intensity, grain });
-  paramsRef.current = { speed, intensity, grain };
+  useEffect(() => {
+    paramsRef.current = { speed, intensity, grain };
+  }, [speed, intensity, grain]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

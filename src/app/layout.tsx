@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import SiteNav from "@/components/site-nav";
-import SiteFooter from "@/components/site-footer";
 import Reveal from "@/components/reveal";
 import PostHogProvider from "@/components/posthog-provider";
 
@@ -45,9 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${fraunces.variable} ${inter.variable} ${plex.variable}`}>
         <PostHogProvider />
-        <SiteNav />
         {children}
-        <SiteFooter />
         <Reveal />
       </body>
     </html>

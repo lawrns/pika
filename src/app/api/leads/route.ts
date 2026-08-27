@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { extractIp } from "@/lib/guardrail";
+import { forbidUnlessSameOrigin } from "@/lib/viajaos/origin";
+import { MAX_JSON_BODY_BYTES } from "@/lib/viajaos/request-limits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +14,12 @@ const LEAD_RATE = { windowMs: 60 * 60 * 1000, max: 5 };
 const recent = new Map<string, number[]>(); // ip -> timestamps
 
 export async function POST(req: Request) {
+  const denied = forbidUnlessSameOrigin(req);
+  if (denied) return denied;
+  const len = Number(req.headers.get("content-length") ?? "0");
+  if (len > MAX_JSON_BODY_BYTES) {
+    return new Response(JSON.stringify({ ok: false, error: "too_large" }), { status: 413 });
+  }
   const ip = extractIp(req);
   const now = Date.now();
   const arr = (recent.get(ip) ?? []).filter((t) => now - t < LEAD_RATE.windowMs);
