@@ -25,7 +25,7 @@ export default function SiteNav() {
           <Link href="/motor">El motor</Link>
           <Link href="/precios">Precios</Link>
           <Link href="/demo-paris">Demo</Link>
-          <Link href="/ops" className="mono" style={{ fontSize: "var(--fs-115)" }}>Consola ↗</Link>
+
         </nav>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <Link href="/#consola" className="btn lime sm nav-cta">

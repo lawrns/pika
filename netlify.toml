@@ -17,6 +17,16 @@
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
+# Baseline browser hardening. CSP follows with the authenticated app because
+# the current marketing shell still uses one inline pre-paint script.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
 # HTML routes must NEVER be served from the edge cache. A stale 304 on
 # max-age=0, must-revalidate HTML is what forces the constant hard-refresh:
 # the browser revalidates, gets an old ETag, and keeps the previous build.

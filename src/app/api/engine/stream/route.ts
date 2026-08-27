@@ -26,6 +26,9 @@ export async function POST(req: Request) {
   if (!message || message.trim().length < 10) {
     return new Response(JSON.stringify({ error: "message too short" }), { status: 400 });
   }
+  if (message.length > 2000) {
+    return new Response(JSON.stringify({ error: "message too long" }), { status: 413 });
+  }
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
   // Read-only gate (ADR-0005): a failed run must never consume the allowance.
   const code = typeof body.code === "string" ? body.code : undefined;

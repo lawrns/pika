@@ -14,6 +14,9 @@ export async function POST(req: Request) {
   if (!message || message.trim().length < 10) {
     return new Response(JSON.stringify({ error: "message too short" }), { status: 400 });
   }
+  if (message.length > 2000) {
+    return new Response(JSON.stringify({ error: "message too long" }), { status: 413 });
+  }
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
   // Read-only gate (ADR-0005): a failed run must never consume the allowance.
   const code = typeof body.code === "string" ? body.code : undefined;
@@ -21,9 +24,9 @@ export async function POST(req: Request) {
   if (!g.ok) return guardrailResponse(g.reason, ("lastQuoteId" in g ? g.lastQuoteId : undefined));
   const t0 = Date.now();
   try {
-    const { quoteId } = await runEngine(message.trim(), undefined, extractIp(req));
-    await commitRun(req, { free: g.free, code: g.code, quoteId });
-    return Response.json({ quoteId, ms: Date.now() - t0 });
+    const result = await runEngine(message.trim(), undefined, extractIp(req));
+    if (!result.noMatch) await commitRun(req, { free: g.free, code: g.code, quoteId: result.quoteId });
+    return Response.json({ quoteId: result.quoteId, noMatch: result.noMatch, ms: Date.now() - t0 });
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e);
     // don't leak secrets; just surface the class
