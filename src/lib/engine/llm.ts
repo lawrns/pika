@@ -8,7 +8,7 @@ export type Trace = {
   ms: number;
 };
 
-const MAX_RETRIES = 1; // deepseek-v4-flash intermittently returns empty content; retry
+const MAX_RETRIES = 0; // Netlify gateway cuts ~40s; retrying empty LLM blows the budget. Fallbacks cover misses.
 
 async function orChat(messages: { role: string; content: string }[], jsonMode = true): Promise<string> {
   const key = process.env.OPENROUTER_API_KEY;
@@ -21,16 +21,17 @@ async function orChat(messages: { role: string; content: string }[], jsonMode = 
         headers: {
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "http://127.0.0.1:3210",
+          "HTTP-Referer": "https://pika.mx",
           "X-Title": "PIKA",
         },
         body: JSON.stringify({
           model: process.env.TRAZA_MODEL || "deepseek/deepseek-v4-flash",
           messages,
           temperature: 0.2,
-          max_tokens: 1400,
+          max_tokens: 900,
           ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         }),
+        signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) {
         const t = await res.text();

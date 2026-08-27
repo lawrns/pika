@@ -79,7 +79,7 @@ export async function runEngine(
 
   const traces: Trace[] = [];
   const db = supabaseAdmin();
-  const AGENT_TIMEOUT = 90000; // per-agent; engine budget is 120s on Netlify Pro now
+  const AGENT_TIMEOUT = 9000; // Netlify HTTP/2 gateway cuts ~40s; 3 waves × 9s + persist must fit
 
   // 1. brief — must succeed; it defines everything
   const briefRes = await step<Brief>(
@@ -95,8 +95,8 @@ Año actual: 2026. Si falta el año usa el próximo año lógico. Si falta un ca
   const brief = briefRes.result;
   const nights = nightsBetween(brief.depart_date, brief.return_date);
 
-  // 2 + 4 PARALLEL: route (needs brief) and lodging (needs brief only)
-  const [routeRes, stayRes] = await Promise.all([
+  // 2 + 3 + 4 PARALLEL: route, lodging, airfare (airfare uses brief; route refines later)
+  const [routeRes, stayRes, airRes] = await Promise.all([
     step<Record<string, unknown>>("route", "airports_and_transit",
       `Eres el agente de rutas de PIKA para México. Dado origen y destino, evalúa aeropuertos candidatos (p.ej. CUU/CJS/ELP/MTY/MEX) y reglas de tránsito (ESTA para EUA, Schengen 90 días).
 Devuelve JSON: {"candidates":[{"iata":"...","verdict":"prefer|reject","reason":"..."}],"chosen_origin":"...","chosen_dest":"...","visa_notes":["..."],"confidence":0-1}.
@@ -106,6 +106,10 @@ Rechaza rutas que requieran tránsito en EUA salvo que el usuario lo pida.`,
       `Eres el agente de alojamiento de PIKA. Dado destino y noches, aplica la inversión de larga estancia: compara hotel 3-4★ por noche vs estudio amueblado/aparthotel por mes. Para estancias >21 noches el piso casi siempre gana.
 Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"monthly_eur":[low,high],"providers":["..."],"districts":["..."]},"verdict":"...","confidence":0-1}.`,
       { destination: brief.destination, nights }, traces, AGENT_TIMEOUT, onTrace),
+    step<Record<string, unknown>>("airfare", "structure_and_band",
+      `Eres el agente de tarifas de PIKA. Con origen/destino del brief propone 2-3 estructuras de vuelo (aerolínea, conexión, duración típica) y una banda de precio ida-y-vuelta por persona en USD realista para fechas con 1-13 meses de anticipación. Marca todo como "indicative".
+Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","return":"...","duration":"...","stops":int}],"band_usd_pp":[low,high],"fare_brand":"...","bags":"...","confidence":0-1}.`,
+      { brief }, traces, AGENT_TIMEOUT, onTrace),
   ]);
   const route = val(routeRes) ?? {};
   let stay = val(stayRes) ?? {};
@@ -118,15 +122,7 @@ Devuelve JSON: {"nights":int,"hotel":{"nightly_eur":[low,high]},"apartment":{"mo
     degraded = true;
   }
 
-  // 3. airfare — needs brief + route
-  const airRes = await step<Record<string, unknown>>("airfare", "structure_and_band",
-    `Eres el agente de tarifas de PIKA. Con la ruta elegida propone 2-3 estructuras de vuelo (aerolínea, conexión, duración típica) y una banda de precio ida-y-vuelta por persona en USD realista para fechas con 1-13 meses de anticipación. Marca todo como "indicative".
-Devuelve JSON: {"structures":[{"carrier":"...","via":"...","outbound":"...","return":"...","duration":"...","stops":int}],"band_usd_pp":[low,high],"fare_brand":"...","bags":"...","confidence":0-1}.`,
-    { brief, route }, traces, AGENT_TIMEOUT, onTrace);
   let air = val(airRes) ?? {};
-  // Airfare: agent failure => fall back to a wide indicative band (ADR-0007) so
-  // the quote completes honestly. "Agent ran ok but found nothing" stays a
-  // genuine no-match below, never masked by a fallback.
   if (!airRes.ok) {
     air = fallbackAir();
     degraded = true;
