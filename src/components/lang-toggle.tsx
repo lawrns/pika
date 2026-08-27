@@ -17,7 +17,7 @@ export default function LangToggle({ dark = false }: { dark?: boolean }) {
     window.localStorage.setItem("traza-lang", l);
   };
   return (
-    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+    <div className="lang-toggle" style={{ display: "flex", gap: 6, flexShrink: 0 }}>
       {(["es", "en"] as const).map((l) => (
         <button
           key={l}

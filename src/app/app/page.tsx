@@ -55,10 +55,10 @@ function Queue({ title, items }: { title: string; items: Array<Record<string, un
               const trip = sched?.trips;
               return (
                 <tr key={String(m.id)}>
-                  <td>{trip?.title ?? "Viaje"} · {trip?.traveler_display_name ?? "viajero"}</td>
-                  <td>{String(m.status)}</td>
-                  <td className="mono">{String(m.due_at).slice(0, 10)}</td>
-                  <td className="num">
+                  <td data-label="Viaje">{trip?.title ?? "Viaje"} · {trip?.traveler_display_name ?? "viajero"}</td>
+                  <td data-label="Estado">{String(m.status)}</td>
+                  <td data-label="Vence" className="mono">{String(m.due_at).slice(0, 10)}</td>
+                  <td data-label="Importe" className="num">
                     {formatMinor(money(BigInt(Number(m.amount_minor)), String(m.currency)))}
                   </td>
                 </tr>

@@ -82,7 +82,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                 {quote.origin} → {quote.destination} · {quote.depart_date} → {quote.return_date} · {quote.nights} <span className="es">noches</span><span className="en">nights</span> · {typeof brief.pax === "number" ? brief.pax : 2} pax
               </div>
             </div>
-            <LangToggle />
+            <LangToggle dark />
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
             <span className="pill" style={{ borderColor: "var(--cream-line-strong)", color: "rgba(255,255,255,0.8)", background: "var(--white-a05)" }}><span className="dot" /><span className="es">Sin escala en EUA</span><span className="en">No US transit</span></span>

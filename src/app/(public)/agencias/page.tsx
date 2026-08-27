@@ -84,7 +84,7 @@ export default async function Agencias() {
 
       {/* dashboard — framed product preview + narrative */}
       <section className="block wrap">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 34, alignItems: "center" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 320px),1fr))", gap: 34, alignItems: "center" }}>
           <div className="reveal">
             <div className="kicker">Tablero del asesor</div>
             <h2 className="h2 serif" style={{ margin: "10px 0 10px" }}>Cada corrida, a la vista. Cada dato, con fuente.</h2>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import EngineConsole from "@/components/engine-console";
 import MeshGradient from "@/components/mesh-gradient";
+import { MobileQuoteBar } from "@/components/mobile-quote-bar";
 
 export default function Home() {
   return (
@@ -17,7 +18,7 @@ export default function Home() {
         <div style={{ position: "absolute", inset: 0, opacity: 0.32 }}>
           <MeshGradient speed={4} grain={0.6} />
         </div>
-        <div className="wrap" style={{ position: "relative", zIndex: 2, padding: "92px 0 72px", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 44, alignItems: "center" }}>
+        <div className="wrap" style={{ position: "relative", zIndex: 2, padding: "92px 0 72px", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 330px),1fr))", gap: 44, alignItems: "center" }}>
           <div>
             <div className="kicker on-dark">PIKA · Pica y Viaja · México</div>
             <h1 className="display" style={{ margin: "18px 0 22px" }}>
@@ -50,7 +51,7 @@ export default function Home() {
               ))}
             </div>
             <div style={{ display: "flex", gap: 12, marginTop: 30, flexWrap: "wrap" }}>
-              <a href="#consola" className="btn lime">
+              <a id="hero-quote-cta" href="#consola" className="btn lime">
                 <span className="es">Cotiza tu viaje gratis</span>
                 <span className="en">Quote your trip for free</span>
               </a>
@@ -110,7 +111,7 @@ export default function Home() {
       {/* MANIFESTO — 3 color cards (original palette) */}
       <section className="block-tight" style={{ background: "var(--sand)" }}>
         <div className="wrap">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 40, alignItems: "end", marginBottom: 26 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 300px),1fr))", gap: 40, alignItems: "end", marginBottom: 26 }}>
             <div>
               <div className="kicker reveal">
                 <span className="es">La oportunidad</span>
@@ -216,7 +217,7 @@ export default function Home() {
 
       {/* MOAT — dark band */}
       <section className="block" style={{ background: "var(--night)", color: "var(--white)" }}>
-        <div className="wrap" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 14 }}>
+        <div className="wrap" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 300px),1fr))", gap: 14 }}>
           <article style={{ border: "1px solid var(--cream-line)", borderRadius: 14, padding: 26, minHeight: 300, background: "var(--white-a04)" }}>
             <div className="kicker on-dark reveal">
               <span className="es">Activo propietario</span>
@@ -269,7 +270,7 @@ export default function Home() {
       </section>
 
       {/* WEDGE — studio image split */}
-      <section className="block wrap" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 36, alignItems: "center" }}>
+      <section className="block wrap" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 320px),1fr))", gap: 36, alignItems: "center" }}>
         <figure className="imgband reveal" style={{ margin: 0, minHeight: 340 }}>
           <Image src="/img/studio.webp" alt="Estudio amueblado en París" fill sizes="(max-width:900px) 100vw, 520px" style={{ objectFit: "cover", maxHeight: 420 }} />
         </figure>
@@ -310,7 +311,7 @@ export default function Home() {
 
       {/* FOR AGENCIES — SaaS wedge */}
       <section className="block-tight wrap">
-        <div className="card feature reveal" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 26, alignItems: "center", padding: 28 }}>
+        <div className="card feature reveal" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 300px),1fr))", gap: 26, alignItems: "center", padding: 28 }}>
           <div>
             <div className="kicker">
               <span className="es">Para agencias de viajes</span>
@@ -472,19 +473,14 @@ export default function Home() {
       </section>
 
       {/* STICKY MOBILE BOTTOM BAR */}
-      <div className="mobile-bottom-bar">
-        <a href="#consola" className="btn lime" style={{ width: "100%", justifyContent: "center" }}>
-          <span className="es">Cotiza tu viaje gratis</span>
-          <span className="en">Quote your trip for free</span>
-        </a>
-      </div>
+      <MobileQuoteBar />
 
       <style>{`
         .mobile-bottom-bar {
           display: none;
         }
         @media (max-width: 720px) {
-          .mobile-bottom-bar {
+          .mobile-bottom-bar.show {
             display: block;
             position: fixed;
             bottom: 0;
@@ -496,6 +492,10 @@ export default function Home() {
             -webkit-backdrop-filter: blur(12px);
             border-top: 1px solid var(--line);
             z-index: 50;
+          }
+          .mobile-bottom-bar .btn {
+            width: 100%;
+            justify-content: center;
           }
           footer.site {
             padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;

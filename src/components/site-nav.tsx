@@ -25,22 +25,28 @@ export default function SiteNav() {
           <Link href="/motor">El motor</Link>
           <Link href="/precios">Precios</Link>
           <Link href="/demo-paris">Demo</Link>
+          <Link href="/login">Entrar</Link>
           <Link href="/signup">Crear cuenta</Link>
         </nav>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div className="nav-actions">
+          <details className="mobile-nav-menu">
+            <summary>Menú</summary>
+            <nav className="mobile-nav-panel" aria-label="Navegación móvil">
+              <Link href="/agencias">Agencias</Link>
+              <Link href="/producto">Producto</Link>
+              <Link href="/motor">El motor</Link>
+              <Link href="/precios">Precios</Link>
+              <Link href="/demo-paris">Demo</Link>
+              <Link href="/login">Entrar</Link>
+              <Link href="/signup" className="btn lime">Crear cuenta</Link>
+            </nav>
+          </details>
           <Link href="/#consola" className="btn lime sm nav-cta">
             Cotiza gratis
           </Link>
           <LangToggle />
         </div>
       </div>
-      <style>{`
-        @media (max-width: 720px) {
-          .nav-cta {
-            display: none !important;
-          }
-        }
-      `}</style>
     </header>
   );
 }

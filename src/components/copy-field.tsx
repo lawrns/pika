@@ -2,10 +2,10 @@
 
 export function CopyField({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderBottom: "1px solid var(--line)", flexWrap: "wrap" }}>
-      <span>{label}</span>
-      <span style={{ fontFamily: "var(--font-mono)", display: "flex", gap: 8, alignItems: "center" }}>
-        {value}
+    <div className="copy-field">
+      <span className="copy-field-label">{label}</span>
+      <span className="copy-field-action">
+        <span className="copy-field-value">{value || "No configurado"}</span>
         <button
           type="button"
           className="btn sm"

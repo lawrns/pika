@@ -96,7 +96,7 @@ export default async function PublicTrip({ params }: { params: Promise<{ token: 
         </div>
       </section>
       {milestone && (
-        <aside className="wrap" style={{ position: "sticky", top: 0, zIndex: 5, background: "var(--paper)", borderBottom: "1px solid var(--line)", padding: "12px 0" }}>
+        <aside className="wrap traveler-action">
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <div>
               <div className="kicker">Siguiente acción</div>
@@ -107,7 +107,7 @@ export default async function PublicTrip({ params }: { params: Promise<{ token: 
           </div>
         </aside>
       )}
-      <section className="wrap" style={{ padding: "24px 0 80px", display: "grid", gap: 16 }}>
+      <section className="wrap" style={{ padding: "24px 0 80px", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
         <div className="card">
           <h2 className="serif">Itinerario</h2>
           <p>{String(view.option?.headline ?? "Opción seleccionada")}</p>

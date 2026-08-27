@@ -492,7 +492,7 @@ begin
     'destination', q.brief -> 'destination',
     'depart_date', q.brief -> 'depart_date',
     'return_date', q.brief -> 'return_date',
-    'pax', coalesce(q.brief -> 'pax', 2),
+    'pax', coalesce(q.brief -> 'pax', to_jsonb(2)),
     'trip_type', q.brief -> 'trip_type',
     'budget_level', q.brief -> 'budget_level',
     'vibe', q.brief -> 'vibe',
