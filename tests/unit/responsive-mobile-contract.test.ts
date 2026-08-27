@@ -15,6 +15,7 @@ describe("mobile navigation and payment task contracts",()=>{
     expect(mobileMenu).toMatch(/usePathname/);
     expect(mobileMenu).toMatch(/pointerdown/);
     expect(mobileMenu).toMatch(/event\.key === "Escape"/);
+    expect(read("src/app/globals.css")).toMatch(/\.mobile-nav-panel[\s\S]*position:\s*fixed[\s\S]*left:\s*12px[\s\S]*right:\s*12px/);
     expect(read("src/components/lang-toggle.tsx")).toMatch(/className="lang-toggle"/);
     expect(read("src/components/mobile-quote-bar.tsx")).toMatch(/!heroVisible && !consoleVisible/);
   });
