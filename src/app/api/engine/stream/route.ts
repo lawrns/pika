@@ -3,6 +3,7 @@ import type { Trace } from "@/lib/engine/llm";
 import { checkRun, commitRun, extractIp } from "@/lib/guardrail";
 import { MAX_ENGINE_MESSAGE_CHARS, tooLongMessage } from "@/lib/viajaos/request-limits";
 import { forbidUnlessSameOrigin } from "@/lib/viajaos/origin";
+import { attachQuoteToAgency, engineMembershipAccess } from "@/lib/viajaos/engine-access";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -36,8 +37,9 @@ export async function POST(req: Request) {
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
   // Read-only gate (ADR-0005): a failed run must never consume the allowance.
   const code = typeof body.code === "string" ? body.code : undefined;
-  const g = await checkRun(req, code);
-  if (!g.ok) {
+  const membership = await engineMembershipAccess();
+  const g = membership ? null : await checkRun(req, code);
+  if (g && !g.ok) {
     // Stream shape: a blocked request is an explicit terminal NDJSON event so the
     // console can render the unlock UX without breaking the streaming protocol.
     const enc0 = new TextEncoder();
@@ -78,7 +80,8 @@ export async function POST(req: Request) {
           end({ type: "no_match", reason: res.noMatch.reason, hint: res.noMatch.hint });
         } else {
           // Only a produced quote consumes the free trip / code seat (ADR-0005).
-          await commitRun(req, { free: g.free, code: g.code, quoteId: res.quoteId });
+          if (membership) await attachQuoteToAgency(res.quoteId, membership.agencyId);
+          else if (g?.ok) await commitRun(req, { free: g.free, code: g.code, quoteId: res.quoteId });
           end({ type: "done", quoteId: res.quoteId, degraded: res.degraded ?? false, ms: Date.now() - t0 });
         }
       })();

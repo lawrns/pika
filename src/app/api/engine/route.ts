@@ -2,6 +2,7 @@ import { runEngine } from "@/lib/engine/run";
 import { checkRun, commitRun, extractIp, guardrailResponse } from "@/lib/guardrail";
 import { MAX_ENGINE_MESSAGE_CHARS, shouldCommitGrant, tooLongMessage } from "@/lib/viajaos/request-limits";
 import { forbidUnlessSameOrigin } from "@/lib/viajaos/origin";
+import { attachQuoteToAgency, engineMembershipAccess } from "@/lib/viajaos/engine-access";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -24,12 +25,16 @@ export async function POST(req: Request) {
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
   // Read-only gate (ADR-0005): a failed run must never consume the allowance.
   const code = typeof body.code === "string" ? body.code : undefined;
-  const g = await checkRun(req, code);
-  if (!g.ok) return guardrailResponse(g.reason, ("lastQuoteId" in g ? g.lastQuoteId : undefined));
+  const membership = await engineMembershipAccess();
+  const g = membership ? null : await checkRun(req, code);
+  if (g && !g.ok) return guardrailResponse(g.reason, ("lastQuoteId" in g ? g.lastQuoteId : undefined));
   const t0 = Date.now();
   try {
     const result = await runEngine(message.trim(), undefined, extractIp(req));
-    if (!result.noMatch) await commitRun(req, { free: g.free, code: g.code, quoteId: result.quoteId });
+    if (!result.noMatch) {
+      if (membership) await attachQuoteToAgency(result.quoteId, membership.agencyId);
+      else if (g?.ok) await commitRun(req, { free: g.free, code: g.code, quoteId: result.quoteId });
+    }
     if (result.noMatch) {
       return Response.json({ noMatch: result.noMatch, ms: Date.now() - t0 });
     }

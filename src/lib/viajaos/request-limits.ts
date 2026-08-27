@@ -9,6 +9,16 @@ export function shouldCommitGrant(result: { noMatch?: unknown }): boolean {
   return !result.noMatch;
 }
 
+export function engineSubscriptionAllowed(
+  status: string | null | undefined,
+  pilotEndsAt: string | null | undefined,
+  now = Date.now(),
+): boolean {
+  if (status === "active") return true;
+  if (status !== "pilot") return false;
+  return !pilotEndsAt || Date.parse(pilotEndsAt) >= now;
+}
+
 export async function readJsonLimited(req: Request, maxBytes = MAX_JSON_BODY_BYTES): Promise<unknown> {
   const len = Number(req.headers.get("content-length") ?? "0");
   if (len > maxBytes) throw Object.assign(new Error("payload too large"), { status: 413 });
