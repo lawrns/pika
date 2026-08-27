@@ -9,9 +9,11 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         <button
           type="button"
           className="btn sm"
+          disabled={!value}
+          aria-label={value ? `Copiar ${label}` : `${label} no configurado`}
           onClick={() => navigator.clipboard.writeText(value)}
         >
-          Copiar
+          {value ? "Copiar" : "Sin dato"}
         </button>
       </span>
     </div>

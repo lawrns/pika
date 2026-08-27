@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createWritableClient } from "@/lib/supabase/server";
+import MobileNavMenu from "@/components/mobile-nav-menu";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -26,15 +27,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/app/payouts">SPEI</Link>
           </nav>
           <div className="nav-actions">
-            <details className="mobile-nav-menu">
-              <summary>Menú</summary>
-              <nav className="mobile-nav-panel" aria-label="Navegación de agencia">
-                <Link href="/app">Cobrar</Link>
-                <Link href="/app/viajes">Viajes</Link>
-                <Link href="/app/billing">Plan</Link>
-                <Link href="/app/payouts">SPEI</Link>
-              </nav>
-            </details>
+            <MobileNavMenu links={[
+              { href: "/app", label: "Cobrar" },
+              { href: "/app/viajes", label: "Viajes" },
+              { href: "/app/billing", label: "Plan" },
+              { href: "/app/payouts", label: "SPEI" },
+            ]} />
             <form action="/api/auth/logout" method="post">
               <button className="btn ghost sm" type="submit">Salir</button>
             </form>

@@ -8,18 +8,23 @@ const read=(p:string)=>fs.readFileSync(path.join(root,p),"utf8");
 describe("mobile navigation and payment task contracts",()=>{
   it("keeps public login and signup reachable from compact navigation",()=>{
     const nav=read("src/components/site-nav.tsx");
-    expect(nav).toMatch(/mobile-nav-menu/);
+    const mobileMenu=read("src/components/mobile-nav-menu.tsx");
+    expect(nav).toMatch(/MobileNavMenu/);
     expect(nav).toMatch(/href="\/login"/);
     expect(nav).toMatch(/href="\/signup"/);
+    expect(mobileMenu).toMatch(/usePathname/);
+    expect(mobileMenu).toMatch(/pointerdown/);
+    expect(mobileMenu).toMatch(/event\.key === "Escape"/);
     expect(read("src/components/lang-toggle.tsx")).toMatch(/className="lang-toggle"/);
     expect(read("src/components/mobile-quote-bar.tsx")).toMatch(/!heroVisible && !consoleVisible/);
   });
 
   it("keeps all agency destinations reachable on mobile",()=>{
     const layout=read("src/app/app/layout.tsx");
-    expect(layout).toMatch(/mobile-nav-menu/);
+    expect(layout).toMatch(/MobileNavMenu/);
     for(const href of ["/app","/app/viajes","/app/billing","/app/payouts"]){
-      expect(layout.split(`href="${href}"`).length-1).toBeGreaterThanOrEqual(2);
+      expect(layout).toContain(`href: "${href}"`);
+      expect(layout).toContain(`href="${href}"`);
     }
   });
 
@@ -41,6 +46,7 @@ describe("mobile navigation and payment task contracts",()=>{
     expect(css).toMatch(/overflow-wrap:\s*anywhere/);
     expect(css).toMatch(/\.traveler-action[\s\S]*position:\s*static/);
     expect(css).toMatch(/\.receipt-file[\s\S]*max-width:\s*100%/);
+    expect(field).toMatch(/disabled={!value}/);
   });
 
   it("plans a trip from a human brief instead of requiring internal UUIDs",()=>{
@@ -48,6 +54,12 @@ describe("mobile navigation and payment task contracts",()=>{
     expect(planner).toMatch(/\/api\/engine\/stream/);
     expect(planner).toMatch(/\/api\/trips\/from-quote/);
     expect(planner).toMatch(/router\.push\(`\/app\/viajes\/\$\{json\.tripId\}`\)/);
+    expect(planner).toMatch(/event\.type === "tick"/);
+    expect(planner).toMatch(/JSON\.parse\(line\)[\s\S]*catch[\s\S]*return/);
+    expect(planner).toMatch(/buffer \+= decoder\.decode\(\)/);
+    expect(planner).toMatch(/chip-btn on-paper/);
+    expect(read("src/lib/viajaos/engine-access.ts")).toMatch(/entitlement_required/);
+    expect(read("src/app/api/engine/stream/route.ts")).toMatch(/reason: "entitlement_required"/);
     expect(planner).not.toMatch(/name="quoteId"/);
     expect(planner).not.toMatch(/name="optionId"/);
   });

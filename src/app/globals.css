@@ -292,6 +292,8 @@ footer.site a:hover { color: var(--lime); }
 .chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip-btn { font: inherit; font-size: 11px; color: var(--cream-muted); background: rgba(255,255,255,0.05); border: 1px solid var(--cream-line); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 .chip-btn:hover { color: #fff; border-color: var(--electric); }
+.chip-btn.on-paper { color: var(--ink); background: var(--card); border-color: var(--line-strong); }
+.chip-btn.on-paper:hover { color: var(--ink); background: var(--sand); border-color: var(--ink); }
 .trace { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--cream-line); flex-wrap: wrap; align-items: baseline; }
 .trace:last-child { border-bottom: 0; }
 .trace .t { color: rgba(255,255,255,0.45); }

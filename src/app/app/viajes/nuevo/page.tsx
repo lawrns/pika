@@ -22,7 +22,7 @@ type Stage = "idle" | "planning" | "creating" | "error";
 type EngineTerminal =
   | { type: "done"; quoteId: string }
   | { type: "no_match"; reason?: string; hint?: string }
-  | { type: "blocked"; reason?: string }
+  | { type: "blocked"; reason?: string; quoteId?: string }
   | { type: "timeout" }
   | { type: "error"; error?: string };
 
@@ -37,23 +37,28 @@ export default function NuevoViaje() {
   async function createTrip(quoteId: string) {
     setStage("creating");
     setError(null);
-    const res = await fetch("/api/trips/from-quote", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ quoteId }),
-    });
-    const json = await res.json().catch(() => ({} as Record<string, unknown>));
-    if (!res.ok || typeof json.tripId !== "string") {
+    try {
+      const res = await fetch("/api/trips/from-quote", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ quoteId }),
+      });
+      const json = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok || typeof json.tripId !== "string") {
+        setStage("error");
+        const reason = String(json.error ?? "trip_failed");
+        if (reason === "entitlement_required") setError("Tu cuenta todavía no tiene un piloto activo. Actívalo en Plan y vuelve a intentar.");
+        else if (reason === "pilot_expired") setError("Tu piloto terminó. Elige un plan para seguir creando viajes.");
+        else if (reason === "pilot_hub_cap") setError("Llegaste al límite del piloto. Elige un plan para crear más viajes.");
+        else setError("La cotización quedó lista, pero no pudimos crear el viaje. Reintenta sin perder el trabajo.");
+        return;
+      }
+      router.push(`/app/viajes/${json.tripId}`);
+      router.refresh();
+    } catch {
       setStage("error");
-      const reason = String(json.error ?? "trip_failed");
-      if (reason === "entitlement_required") setError("Tu cuenta todavía no tiene un piloto activo. Actívalo en Plan y vuelve a intentar.");
-      else if (reason === "pilot_expired") setError("Tu piloto terminó. Elige un plan para seguir creando viajes.");
-      else if (reason === "pilot_hub_cap") setError("Llegaste al límite del piloto. Elige un plan para crear más viajes.");
-      else setError("La cotización quedó lista, pero no pudimos crear el viaje. Reintenta sin perder el trabajo.");
-      return;
+      setError("La cotización quedó lista, pero perdimos la conexión al crear el viaje. Reintenta sin perder el trabajo.");
     }
-    router.push(`/app/viajes/${json.tripId}`);
-    router.refresh();
   }
 
   async function planTrip(e?: React.FormEvent<HTMLFormElement>) {
@@ -70,6 +75,7 @@ export default function NuevoViaje() {
     setError(null);
     setReadyQuoteId(null);
 
+    let seenQuoteId: string | null = null;
     try {
       const res = await fetch("/api/engine/stream", {
         method: "POST",
@@ -81,39 +87,67 @@ export default function NuevoViaje() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let terminal: EngineTerminal | null = null;
+      const terminalRef: { current: EngineTerminal | null } = { current: null };
+      const consume = (raw: string) => {
+        const line = raw.trim();
+        if (!line) return;
+        let event: Record<string, unknown>;
+        try {
+          event = JSON.parse(line) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        if (event.type === "agent" && typeof event.agent === "string") {
+          setCompleted((current) => current.includes(event.agent as string) ? current : [...current, event.agent as string]);
+        }
+        if (event.type === "tick" && typeof event.quoteId === "string" && event.quoteId) {
+          seenQuoteId = event.quoteId;
+          setReadyQuoteId(event.quoteId);
+        }
+        if (["done", "no_match", "blocked", "timeout", "error"].includes(String(event.type))) {
+          terminalRef.current = event as EngineTerminal;
+        }
+      };
 
       while (true) {
         const chunk = await reader.read();
-        if (chunk.done) break;
+        if (chunk.done) {
+          buffer += decoder.decode();
+          consume(buffer);
+          break;
+        }
         buffer += decoder.decode(chunk.value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
-        for (const raw of lines) {
-          if (!raw.trim()) continue;
-          const event = JSON.parse(raw) as Record<string, unknown>;
-          if (event.type === "agent" && typeof event.agent === "string") {
-            setCompleted((current) => current.includes(event.agent as string) ? current : [...current, event.agent as string]);
-          }
-          if (["done", "no_match", "blocked", "timeout", "error"].includes(String(event.type))) {
-            terminal = event as EngineTerminal;
-          }
-        }
+        for (const raw of lines) consume(raw);
       }
 
+      const terminal = terminalRef.current;
       if (terminal?.type === "done" && terminal.quoteId) {
         setReadyQuoteId(terminal.quoteId);
         await createTrip(terminal.quoteId);
         return;
       }
       setStage("error");
-      if (terminal?.type === "no_match") setError(terminal.hint || terminal.reason || "No encontramos una combinación comprobable. Prueba fechas flexibles o menos restricciones.");
-      else if (terminal?.type === "blocked") setError("No pudimos validar el acceso de tu cuenta. Recarga la sesión y vuelve a intentar.");
-      else if (terminal?.type === "timeout") setError("El motor tardó más de lo normal. Reintenta: no consumimos tu viaje.");
-      else setError("El motor no terminó la cotización. Reintenta en un momento.");
+      if (terminal?.type === "no_match") {
+        setError(terminal.hint || terminal.reason || "No encontramos una combinación comprobable. Prueba fechas flexibles o menos restricciones.");
+      } else if (terminal?.type === "blocked") {
+        if (terminal.quoteId) setReadyQuoteId(terminal.quoteId);
+        setError(terminal.reason === "entitlement_required"
+          ? "Tu cuenta necesita un piloto o plan activo. Actívalo en Plan para crear viajes."
+          : "Tu acceso no permite otra cotización. Revisa tu plan para continuar.");
+      } else if (seenQuoteId) {
+        setError("La cotización quedó lista antes de que terminara la conexión. Crea el viaje sin volver a ejecutar el motor.");
+      } else if (terminal?.type === "timeout") {
+        setError("El motor tardó más de lo normal y no alcanzó a guardar una cotización. Reintenta.");
+      } else {
+        setError("El motor no terminó la cotización. Reintenta en un momento.");
+      }
     } catch {
       setStage("error");
-      setError("No pudimos conectar con el motor. Reintenta en un momento.");
+      setError(seenQuoteId
+        ? "La cotización quedó lista antes de perder la conexión. Crea el viaje sin volver a ejecutar el motor."
+        : "No pudimos conectar con el motor. Reintenta en un momento.");
     }
   }
 
@@ -142,7 +176,7 @@ export default function NuevoViaje() {
 
         <div className="chips-row" aria-label="Ejemplos de viaje">
           {EXAMPLES.map((example) => (
-            <button key={example} type="button" className="chip-btn" disabled={busy} onClick={() => setMessage(example)}>
+            <button key={example} type="button" className="chip-btn on-paper" disabled={busy} onClick={() => setMessage(example)}>
               {example.split(",")[0]}…
             </button>
           ))}

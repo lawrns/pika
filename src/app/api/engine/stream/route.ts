@@ -3,7 +3,7 @@ import type { Trace } from "@/lib/engine/llm";
 import { checkRun, commitRun, extractIp } from "@/lib/guardrail";
 import { MAX_ENGINE_MESSAGE_CHARS, tooLongMessage } from "@/lib/viajaos/request-limits";
 import { forbidUnlessSameOrigin } from "@/lib/viajaos/origin";
-import { attachQuoteToAgency, engineMembershipAccess } from "@/lib/viajaos/engine-access";
+import { attachQuoteToAgency, engineAccessDecision } from "@/lib/viajaos/engine-access";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -37,7 +37,21 @@ export async function POST(req: Request) {
   // PIKA free-tier guardrail: 1 free trip per IP; access codes unlock more.
   // Read-only gate (ADR-0005): a failed run must never consume the allowance.
   const code = typeof body.code === "string" ? body.code : undefined;
-  const membership = await engineMembershipAccess();
+  const access = await engineAccessDecision();
+  if (access.kind === "entitlement_required") {
+    const enc0 = new TextEncoder();
+    const deniedStream = new ReadableStream({
+      start(c) {
+        c.enqueue(enc0.encode(JSON.stringify({ type: "blocked", reason: "entitlement_required" }) + "\n"));
+        c.enqueue(enc0.encode(JSON.stringify({ type: "eof" }) + "\n"));
+        c.close();
+      },
+    });
+    return new Response(deniedStream, {
+      headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+  const membership = access.kind === "allowed" ? access : null;
   const g = membership ? null : await checkRun(req, code);
   if (g && !g.ok) {
     // Stream shape: a blocked request is an explicit terminal NDJSON event so the
