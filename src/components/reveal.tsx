@@ -8,6 +8,7 @@ import { useEffect } from "react";
    looked broken and sent users to hard-refresh). */
 export default function Reveal() {
   useEffect(() => {
+    document.documentElement.classList.add("js");
     const els = Array.from(document.querySelectorAll<HTMLElement>(".reveal"));
     if (els.length === 0) return;
     if (!("IntersectionObserver" in window)) {

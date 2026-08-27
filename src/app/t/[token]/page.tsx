@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import { hashToken } from "@/lib/viajaos/tokens";
 import { projectPublicTrip } from "@/lib/viajaos/projection";
 import { decryptClabe } from "@/lib/viajaos/clabe";
@@ -21,10 +20,9 @@ export async function generateMetadata() {
 
 export default async function PublicTrip({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data } = await db.rpc("get_public_trip_hub", { p_token_hash: hashToken(token) });
+  const admin = supabaseAdmin();
+  const tokenHash = hashToken(token);
+  const { data } = await admin.rpc("get_public_trip_hub", { p_token_hash: tokenHash });
   if (!data) notFound();
   const raw = data as Record<string, unknown>;
   const view = projectPublicTrip({
@@ -39,12 +37,20 @@ export default async function PublicTrip({ params }: { params: Promise<{ token: 
     agency: raw.agency,
   });
 
-  const admin = supabaseAdmin();
-  const { data: tok } = await admin.from("trip_access_tokens").select("id, trip_id, kind, obligation_minor").eq("token_hash", hashToken(token)).maybeSingle();
+  const { data: tok } = await admin.from("trip_access_tokens").select("id, trip_id, kind, obligation_minor").eq("token_hash", tokenHash).maybeSingle();
+  let payoutProfile: { beneficiary_name: string; bank_name: string; clabe_ciphertext: string; key_version: string; clabe_last4: string } | null = null;
   if (tok) {
-    const { data: trip } = await admin.from("trips").select("first_public_200_at").eq("id", tok.trip_id).maybeSingle();
-    if (trip && !trip.first_public_200_at) {
-      await admin.from("trips").update({ first_public_200_at: new Date().toISOString() }).eq("id", tok.trip_id);
+    const { data: trip } = await admin.from("trips").select("agency_id, first_public_200_at").eq("id", tok.trip_id).maybeSingle();
+    if (trip) {
+      if (!trip.first_public_200_at) {
+        await admin.from("trips").update({ first_public_200_at: new Date().toISOString() }).eq("id", tok.trip_id);
+      }
+      const { data: pp } = await admin
+        .from("agency_payout_profiles")
+        .select("beneficiary_name, bank_name, clabe_ciphertext, key_version, clabe_last4")
+        .eq("agency_id", trip.agency_id)
+        .maybeSingle();
+      payoutProfile = pp;
     }
   }
 
@@ -55,14 +61,17 @@ export default async function PublicTrip({ params }: { params: Promise<{ token: 
     ? await admin.from("payment_milestones").select("id, amount_minor, currency, due_at, reference, status").eq("schedule_id", schedule.id).order("due_at", { ascending: true }).limit(1).maybeSingle()
     : { data: null };
 
-  const payout = raw.payout as { beneficiary_name?: string; bank_name?: string; clabe_ciphertext?: string; key_version?: string; clabe_last4?: string } | null;
   let clabeDisplay: string | null = null;
   let speiClosed = false;
-  if (payout?.clabe_ciphertext) {
+  if (payoutProfile?.clabe_ciphertext) {
     if (!clabeKeyConfigured()) speiClosed = true;
     else {
       try {
-        clabeDisplay = decryptClabe({ ciphertext: payout.clabe_ciphertext, keyVersion: payout.key_version ?? "v1", last4: payout.clabe_last4 ?? "0000" });
+        clabeDisplay = decryptClabe({
+          ciphertext: payoutProfile.clabe_ciphertext,
+          keyVersion: payoutProfile.key_version ?? "v1",
+          last4: payoutProfile.clabe_last4 ?? "0000",
+        });
       } catch {
         speiClosed = true;
       }
@@ -106,11 +115,11 @@ export default async function PublicTrip({ params }: { params: Promise<{ token: 
         <div className="card">
           <h2 className="serif">Pago SPEI a la agencia</h2>
           {speiClosed && <p>Instrucciones no disponibles (cifrado no configurado).</p>}
-          {!speiClosed && payout && (
+          {!speiClosed && payoutProfile && (
             <div>
-              <CopyField label="Beneficiario" value={payout.beneficiary_name ?? ""} />
-              <CopyField label="Banco" value={payout.bank_name ?? ""} />
-              <CopyField label="CLABE" value={clabeDisplay ?? `****${payout.clabe_last4}`} />
+              <CopyField label="Beneficiario" value={payoutProfile.beneficiary_name ?? ""} />
+              <CopyField label="Banco" value={payoutProfile.bank_name ?? ""} />
+              <CopyField label="CLABE" value={clabeDisplay ?? `****${payoutProfile.clabe_last4}`} />
               {milestone && <CopyField label="Referencia" value={milestone.reference} />}
               {amount && <CopyField label="Importe" value={amount} />}
             </div>

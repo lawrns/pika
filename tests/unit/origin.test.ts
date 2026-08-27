@@ -17,6 +17,18 @@ describe("Origin/Host mutation gate", () => {
     expect(r.status).toBe(403);
   });
 
+  it("rejects an evil Origin with evil Host", () => {
+    const r = mutationAllowed(req("POST", { origin: "https://evil.example", host: "evil.example" }));
+    expect(r.ok).toBe(false);
+    expect(r.status).toBe(403);
+  });
+
+  it("rejects an evil X-Forwarded-Host", () => {
+    const r = mutationAllowed(req("POST", { origin: "https://evil.example", "x-forwarded-host": "evil.example", host: "pika.mx" }));
+    expect(r.ok).toBe(false);
+    expect(r.status).toBe(403);
+  });
+
   it("allows GET without Origin", () => {
     expect(mutationAllowed(req("GET", { host: "pika.mx" })).ok).toBe(true);
   });

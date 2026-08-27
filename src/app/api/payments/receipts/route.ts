@@ -31,9 +31,43 @@ export async function POST(req: Request) {
       .eq("token_hash", hashToken(token))
       .maybeSingle();
     if (!tok || tok.revoked_at) return Response.json({ error: "invalid_token" }, { status: 403 });
+    const { data: ms } = await admin
+      .from("payment_milestones")
+      .select("id, schedule_id")
+      .eq("id", milestoneId)
+      .maybeSingle();
+    if (!ms) return Response.json({ error: "not_found" }, { status: 404 });
+    const { data: sched } = await admin
+      .from("payment_schedules")
+      .select("trip_id")
+      .eq("id", ms.schedule_id)
+      .maybeSingle();
+    if (!sched || sched.trip_id !== tok.trip_id) {
+      return Response.json({ error: "forbidden" }, { status: 403 });
+    }
   } else {
     const auth = await requireMembership();
     if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
+    const { data: ms } = await admin
+      .from("payment_milestones")
+      .select("id, schedule_id")
+      .eq("id", milestoneId)
+      .maybeSingle();
+    if (!ms) return Response.json({ error: "not_found" }, { status: 404 });
+    const { data: sched } = await admin
+      .from("payment_schedules")
+      .select("trip_id")
+      .eq("id", ms.schedule_id)
+      .maybeSingle();
+    if (!sched) return Response.json({ error: "not_found" }, { status: 404 });
+    const { data: trip } = await admin
+      .from("trips")
+      .select("agency_id")
+      .eq("id", sched.trip_id)
+      .maybeSingle();
+    if (!trip || trip.agency_id !== auth.membership.agencyId) {
+      return Response.json({ error: "forbidden" }, { status: 403 });
+    }
   }
 
   const path = `${milestoneId}/${crypto.randomUUID()}`;
@@ -59,6 +93,33 @@ export async function GET(req: Request) {
   const path = url.searchParams.get("path");
   if (!path) return Response.json({ error: "missing_path" }, { status: 400 });
   const admin = supabaseAdmin();
+  const { data: receipt } = await admin
+    .from("payment_receipts")
+    .select("id, milestone_id")
+    .eq("storage_path", path)
+    .maybeSingle();
+  if (!receipt) return Response.json({ error: "not_found" }, { status: 404 });
+  const { data: ms } = await admin
+    .from("payment_milestones")
+    .select("schedule_id")
+    .eq("id", receipt.milestone_id)
+    .maybeSingle();
+  if (!ms) return Response.json({ error: "not_found" }, { status: 404 });
+  const { data: sched } = await admin
+    .from("payment_schedules")
+    .select("trip_id")
+    .eq("id", ms.schedule_id)
+    .maybeSingle();
+  if (!sched) return Response.json({ error: "not_found" }, { status: 404 });
+  const { data: trip } = await admin
+    .from("trips")
+    .select("agency_id")
+    .eq("id", sched.trip_id)
+    .maybeSingle();
+  if (!trip || trip.agency_id !== auth.membership.agencyId) {
+    return Response.json({ error: "forbidden" }, { status: 403 });
+  }
+
   const signed = await admin.storage.from(RECEIPT_BUCKET).createSignedUrl(path, 60);
   if (signed.error || !signed.data) return Response.json({ error: "not_found" }, { status: 404 });
   return Response.json({ url: signed.data.signedUrl });

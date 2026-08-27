@@ -69,4 +69,31 @@ describe("FYV-2522 launch schema + RLS source contract", () => {
     const tripsSql = tripsBlock.slice(0, tripsBlock.search(/create table if not exists public\.trip_access_tokens/i));
     expect(tripsSql).not.toMatch(/\bclabe\b/i);
   });
+
+  it("public trip RPC never returns clabe ciphertext to anon", () => {
+    const hubFn = sql.slice(sql.search(/function public\.get_public_trip_hub/i));
+    const hubFnBody = hubFn.slice(0, hubFn.search(/function public\.get_quote_dossier/i));
+    expect(hubFnBody).not.toMatch(/clabe_ciphertext/i);
+    expect(hubFnBody).toMatch(/clabe_last4/i);
+  });
+
+  it("quote dossier RPC allowlists safe brief fields", () => {
+    const quoteFn = sql.slice(sql.search(/function public\.get_quote_dossier/i));
+    const quoteFnBody = quoteFn.slice(0, quoteFn.search(/function public\.confirm_milestone/i));
+    expect(quoteFnBody).toMatch(/jsonb_strip_nulls/i);
+    expect(quoteFnBody).toMatch(/pax/i);
+  });
+
+  it("enforces pilot cap atomically at database level", () => {
+    expect(sql).toMatch(/function public\.enforce_pilot_cap/i);
+    expect(sql).toMatch(/trg_enforce_pilot_cap/i);
+  });
+
+  it("revokes execute on security definer functions before selective grants", () => {
+    expect(sql).toMatch(/revoke all on function public\.bootstrap_agency/i);
+    expect(sql).toMatch(/revoke all on function public\.operator_activate_subscription/i);
+    expect(sql).toMatch(/revoke all on function public\.confirm_milestone/i);
+    expect(sql).toMatch(/revoke all on function public\.get_public_trip_hub/i);
+    expect(sql).not.toMatch(/update public\.access_codes set active = false/i);
+  });
 });

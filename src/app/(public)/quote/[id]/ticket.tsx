@@ -90,10 +90,12 @@ export default function Ticket({
         <div className="ticket-head">
           <div className="ticket-brand">
             <span className="ticket-logo">
-              {agency.logoUrl ?
-                <img src={agency.logoUrl} alt={agency.name} /> :
-                (agency.initials ?? agency.name.slice(0, 2).toUpperCase())
-              }
+              {agency.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- Dynamic agency logo URL
+                <img src={agency.logoUrl} alt={agency.name} />
+              ) : (
+                agency.initials ?? agency.name.slice(0, 2).toUpperCase()
+              )}
             </span>
             <span className="ticket-agency">
               <span className="ticket-agency-name">{agency.name}</span>

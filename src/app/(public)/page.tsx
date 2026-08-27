@@ -242,7 +242,7 @@ export default function Home() {
             </ul>
           </article>
           <article style={{ border: "1px solid var(--cream-line)", borderRadius: 14, padding: 26, minHeight: 300 }}>
-            <div className="kicker reveal" style={{ color: "var(--electric)" }}>Flywheel</div>
+            <div className="kicker on-dark reveal">Flywheel</div>
             <h3 className="serif reveal" data-d="60" style={{ fontSize: "var(--fs-270)", letterSpacing: "-0.03em", margin: "54px 0 12px" }}>
               <span className="es">Más viajes → mejores decisiones → más confianza</span>
               <span className="en">More trips → better decisions → more trust</span>
@@ -448,7 +448,7 @@ export default function Home() {
                 <span className="es">{h[0]}</span>
                 <span className="en">{h[1]}</span>
               </h3>
-              <p style={{ margin: 0, fontSize: "var(--fs-120)", color: "rgba(255,255,255,0.7)" }}>
+              <p style={{ margin: 0, fontSize: "var(--fs-120)", color: "rgba(255,255,255,0.95)" }}>
                 <span className="es">{p[0]}</span>
                 <span className="en">{p[1]}</span>
               </p>
@@ -458,13 +458,13 @@ export default function Home() {
       </section>
 
       {/* THESIS */}
-      <section style={{ background: "var(--orange)", color: "var(--white)", padding: "76px 0" }}>
+      <section style={{ background: "var(--orange)", color: "var(--night)", padding: "76px 0" }}>
         <div className="wrap-tight">
           <blockquote className="serif reveal" style={{ margin: 0, fontSize: "clamp(30px,4.6vw,56px)", lineHeight: 1.04, letterSpacing: "-0.045em", fontStyle: "italic" }}>
             <span className="es">La agencia del futuro no tendrá más opciones. Tendrá una mejor razón para cada decisión.</span>
             <span className="en">The agency of the future will not have more options. It will have a better reason for every decision.</span>
           </blockquote>
-          <small className="reveal" data-d="100" style={{ display: "block", marginTop: 22, fontSize: "var(--fs-115)", color: "rgba(255,255,255,0.75)" }}>
+          <small className="reveal" data-d="100" style={{ display: "block", marginTop: 22, fontSize: "var(--fs-115)", color: "var(--night)", fontWeight: 500 }}>
             <span className="es">PIKA · Pica y Viaja.</span>
             <span className="en">PIKA · Pica y Viaja.</span>
           </small>

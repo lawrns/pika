@@ -30,11 +30,29 @@ export async function POST(req: Request) {
   if (error) return Response.json({ error: error.message }, { status: 400 });
   if (!data.user) return Response.json({ error: "signup_failed" }, { status: 400 });
 
+  if (!data.session) {
+    return Response.json({
+      ok: true,
+      requiresEmailConfirmation: true,
+      plan,
+      period,
+    });
+  }
+
   const { data: boot, error: bootErr } = await supabase.rpc("bootstrap_agency", {
     p_name: agencyName,
     p_plan: plan,
     p_period: period,
   });
-  if (bootErr) return Response.json({ error: bootErr.message, userId: data.user.id }, { status: 500 });
-  return Response.json({ ok: true, created: boot?.created ?? true, agencyId: boot?.agency_id, plan, period });
+  if (bootErr) {
+    return Response.json({ error: "bootstrap_failed" }, { status: 500 });
+  }
+  return Response.json({
+    ok: true,
+    requiresEmailConfirmation: false,
+    created: boot?.created ?? true,
+    agencyId: boot?.agency_id,
+    plan,
+    period,
+  });
 }

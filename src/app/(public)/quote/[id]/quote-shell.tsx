@@ -101,7 +101,14 @@ export default function QuoteTickets({
             <div className="qs-head">
               <button className="qs-close" onClick={close} aria-label="Cerrar">✕</button>
               <div className="qs-brand">
-                <span className="qs-logo">{agency.logoUrl ? <img src={agency.logoUrl} alt={agency.name} style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:11}}/> : (agency.initials ?? agency.name.slice(0,2).toUpperCase())}</span>
+                <span className="qs-logo">
+                  {agency.logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- Dynamic agency logo URL
+                    <img src={agency.logoUrl} alt={agency.name} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 11 }} />
+                  ) : (
+                    agency.initials ?? agency.name.slice(0, 2).toUpperCase()
+                  )}
+                </span>
                 <div>
                   <div className="qs-name">{agency.name}</div>
                   <div className="qs-sub">{LABEL_LONG[selected.label]?.[0] ?? selected.label}</div>

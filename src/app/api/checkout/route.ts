@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { forbidUnlessSameOrigin } from "@/lib/viajaos/origin";
+import { forbidUnlessSameOrigin, getPublicOrigin } from "@/lib/viajaos/origin";
 import { chargeMinor, parsePlanPeriod } from "@/lib/viajaos/pricing";
 import { chooseCheckoutProvider, stripePriceId } from "@/lib/viajaos/checkout";
 import { requireMembership } from "@/lib/viajaos/tenant";
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
   if (provider === "stripe") {
     const price = stripePriceId(process.env, planPeriod.plan, planPeriod.period);
     const secret = process.env.STRIPE_SECRET_KEY!;
-    const origin = req.headers.get("origin") ?? "https://pika.mx";
+    const origin = getPublicOrigin();
     const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
       headers: {

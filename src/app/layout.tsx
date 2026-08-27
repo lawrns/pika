@@ -34,13 +34,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
-      <head>
-        {/* Pre-paint gate: mark JS as present BEFORE first paint so the reveal
-            animation can run, but content is never hidden for no-JS/crawlers.
-            Inline + sync so there is no flash of hidden content. */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js');" }} />
-      </head>
+    <html lang="es" suppressHydrationWarning>
       <body className={`${fraunces.variable} ${inter.variable} ${plex.variable}`}>
         <PostHogProvider />
         {children}

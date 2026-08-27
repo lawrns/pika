@@ -43,6 +43,11 @@ export function AuthForm({
       router.push("/login?sent=1");
       return;
     }
+    if (mode === "signup" && json.requiresEmailConfirmation) {
+      setError(null);
+      router.push("/login?confirm=1");
+      return;
+    }
     router.push(mode === "signup" ? "/app?bienvenida=1" : "/app");
   }
 

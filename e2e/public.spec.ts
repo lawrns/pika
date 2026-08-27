@@ -55,9 +55,42 @@ test.describe("public marketing + security surfaces", () => {
     expect(outline === "none" || outline === "").toBeFalsy();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa"])
-      .disableRules(["color-contrast"])
       .analyze();
     const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-    expect(serious, serious.map((v) => v.id).join(",")).toEqual([]);
+    expect(serious, serious.map((v) => `${v.id}: ${v.nodes.map(n => n.html).join(" | ")}`).join("\n")).toEqual([]);
+  });
+
+  test("health endpoint reports ok and build_sha without secrets", async ({ request }) => {
+    const res = await request.get("/api/health");
+    expect(res.status()).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("ok");
+    expect(json.service).toBe("viajaos");
+    expect(typeof json.build_sha).toBe("string");
+    expect(JSON.stringify(json)).not.toMatch(/secret|key|supabase|stripe|password/i);
+  });
+
+  test("auth shells render with accessible 44px controls", async ({ page }) => {
+    await page.goto("/login");
+    const loginBtn = page.locator('button[type="submit"]');
+    await expect(loginBtn).toBeVisible();
+    const loginHeight = await loginBtn.evaluate((el) => getComputedStyle(el).minHeight);
+    expect(Number.parseFloat(loginHeight)).toBeGreaterThanOrEqual(44);
+
+    await page.goto("/signup");
+    const signupBtn = page.locator('button[type="submit"]');
+    await expect(signupBtn).toBeVisible();
+    const signupHeight = await signupBtn.evaluate((el) => getComputedStyle(el).minHeight);
+    expect(Number.parseFloat(signupHeight)).toBeGreaterThanOrEqual(44);
+  });
+
+  test("reduced motion is respected", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const transitions = await page.evaluate(() => {
+      const body = document.body;
+      return getComputedStyle(body).getPropertyValue("animation-duration");
+    });
+    expect(transitions === "" || transitions === "0s" || transitions === "0.001s").toBeTruthy();
   });
 });

@@ -54,6 +54,6 @@ export async function createReadClient() {
 
 export async function getSessionUser() {
   const supabase = await createReadClient();
-  const { data } = await supabase.auth.getSession();
-  return data.session?.user ?? null;
+  const { data } = await supabase.auth.getUser();
+  return data.user ?? null;
 }

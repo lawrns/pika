@@ -228,13 +228,6 @@ begin
   end if;
 end $$;
 
-do $$
-begin
-  if to_regclass('public.access_codes') is not null then
-    update public.access_codes set active = false where active = true;
-  end if;
-end $$;
-
 -- ---------------------------------------------------------------------------
 -- Membership helper + RPCs
 -- ---------------------------------------------------------------------------
@@ -472,9 +465,7 @@ begin
       else jsonb_build_object(
         'beneficiary_name', payout.beneficiary_name,
         'bank_name', payout.bank_name,
-        'clabe_last4', payout.clabe_last4,
-        'clabe_ciphertext', payout.clabe_ciphertext,
-        'key_version', payout.key_version
+        'clabe_last4', payout.clabe_last4
       )
     end
   );
@@ -496,7 +487,25 @@ declare
 begin
   select * into q from public.quotes where id = p_id;
   if not found then return null; end if;
-  brief := coalesce(q.brief, '{}'::jsonb) - 'source_message';
+  brief := jsonb_strip_nulls(jsonb_build_object(
+    'origin', q.brief -> 'origin',
+    'destination', q.brief -> 'destination',
+    'depart_date', q.brief -> 'depart_date',
+    'return_date', q.brief -> 'return_date',
+    'pax', coalesce(q.brief -> 'pax', 2),
+    'trip_type', q.brief -> 'trip_type',
+    'budget_level', q.brief -> 'budget_level',
+    'vibe', q.brief -> 'vibe',
+    'agency', case
+      when q.brief -> 'agency' is not null then jsonb_strip_nulls(jsonb_build_object(
+        'name', q.brief -> 'agency' -> 'name',
+        'initials', q.brief -> 'agency' -> 'initials',
+        'logoUrl', q.brief -> 'agency' -> 'logoUrl',
+        'whatsapp', q.brief -> 'agency' -> 'whatsapp'
+      ))
+      else null
+    end
+  ));
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', o.id,
     'label', o.label,
@@ -636,6 +645,39 @@ drop trigger if exists trg_milestone_lock on public.payment_milestones;
 create trigger trg_milestone_lock
   before update on public.payment_milestones
   for each row execute function public.prevent_published_milestone_rewrite();
+
+create or replace function public.enforce_pilot_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  sub public.subscriptions%rowtype;
+  published_count int;
+begin
+  if new.status = 'published' and (old.status is distinct from 'published' or tg_op = 'INSERT') then
+    select * into sub from public.subscriptions where agency_id = new.agency_id for share;
+    if found and sub.status = 'pilot' then
+      if sub.pilot_ends_at is not null and sub.pilot_ends_at < now() then
+        raise exception 'pilot_expired';
+      end if;
+      select count(*) into published_count
+      from public.trips
+      where agency_id = new.agency_id and status = 'published' and id <> coalesce(new.id, '00000000-0000-0000-0000-000000000000'::uuid);
+      if published_count >= coalesce(sub.pilot_hub_cap, 3) then
+        raise exception 'pilot_hub_cap_exceeded';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_pilot_cap on public.trips;
+create trigger trg_enforce_pilot_cap
+  before insert or update on public.trips
+  for each row execute function public.enforce_pilot_cap();
 
 -- ---------------------------------------------------------------------------
 -- RLS: membership join. No open policies. Revoke anon table reads.
@@ -863,22 +905,30 @@ begin
   end if;
 end $$;
 
-grant execute on function public.bootstrap_agency(text, text, text) to authenticated;
-grant execute on function public.operator_activate_subscription(uuid, text) to authenticated;
-grant execute on function public.confirm_milestone(uuid, text) to authenticated;
-grant execute on function public.get_public_trip_hub(text) to anon, authenticated;
-grant execute on function public.get_quote_dossier(uuid) to anon, authenticated;
-grant execute on function public.is_agency_member(uuid) to authenticated;
-grant execute on function public.is_agency_ops(uuid) to authenticated;
-grant execute on function public.is_platform_operator() to authenticated;
-
+revoke all on function public.is_agency_member(uuid) from public, anon;
+revoke all on function public.is_agency_ops(uuid) from public, anon;
+revoke all on function public.is_platform_operator() from public, anon;
 revoke all on function public.bootstrap_agency(text, text, text) from public, anon;
 revoke all on function public.operator_activate_subscription(uuid, text) from public, anon;
 revoke all on function public.confirm_milestone(uuid, text) from public, anon;
+revoke all on function public.get_public_trip_hub(text) from public, anon;
+revoke all on function public.get_quote_dossier(uuid) from public, anon;
+revoke all on function public.prevent_payment_event_mutation() from public, anon;
+revoke all on function public.prevent_audit_event_mutation() from public, anon;
+revoke all on function public.prevent_published_milestone_rewrite() from public, anon;
+revoke all on function public.enforce_pilot_cap() from public, anon;
+
+grant execute on function public.bootstrap_agency(text, text, text) to authenticated;
+grant execute on function public.operator_activate_subscription(uuid, text) to authenticated;
+grant execute on function public.confirm_milestone(uuid, text) to authenticated;
+grant execute on function public.is_agency_member(uuid) to authenticated;
+grant execute on function public.is_agency_ops(uuid) to authenticated;
+grant execute on function public.is_platform_operator() to authenticated;
+grant execute on function public.get_quote_dossier(uuid) to anon, authenticated;
 
 do $$
 begin
-  if exists (select 1 from information_schema.schemata where schema_name = 'storage') then
+  if to_regclass('storage.buckets') is not null then
     insert into storage.buckets (id, name, public)
     values ('payment-receipts', 'payment-receipts', false)
     on conflict (id) do update set public = excluded.public;
